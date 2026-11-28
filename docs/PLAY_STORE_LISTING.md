@@ -93,7 +93,7 @@ For a later update to people already on 2.2.0 or earlier (test builds), use this
 
 | Asset | Requirement | Status |
 |---|---|---|
-| App icon | 512 × 512 PNG, 32-bit, up to 1 MB | To export from the adaptive icon (`app/src/main/res/mipmap-anydpi-v26`) |
+| App icon | 512 × 512 PNG, 32-bit, up to 1 MB | Ready: `docs/store/play-icon-512.png` (rendered from the adaptive icon's vector drawables, cropped like the launcher; source `docs/store/play-icon.svg`). Upload it square: Play rounds the corners itself. |
 | Feature graphic | 1024 × 500 PNG or JPEG | To make (mascot on the banana/ivory palette, app name) |
 | Phone screenshots | 2–8, 16:9 or 9:16, each side 320–3840 px | The website's `website/public/screens/*.webp` (Today, Calendar, Log, Care, Play, Ask, You) can be re-exported as PNG at full size. Retake them on 2.3.0 first. |
 
