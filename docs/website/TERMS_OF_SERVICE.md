@@ -2,9 +2,9 @@
 
 > Generated from the published page https://tuulit.app/terms (source: `website/src/pages/terms.astro`). Edit the page, rebuild, then regenerate this file.
 
-**Version 1.0**
-**Effective 24 November 2026**
-**Last updated 24 November 2026**
+**Version 1.1**
+**Effective 28 November 2026**
+**Last updated 28 November 2026**
 
 ## Introduction
 
@@ -22,7 +22,7 @@ You must be at least 16 years old to use Tuulit.
 
 ## Your account
 
-You can use Tuulit without an account. Some features need one: cloud backup, use on more than one phone, Ask Tuulit and Tuulit Connect. If you create an account:
+Tuulit needs an account with a confirmed email address. Your account keeps your logs backed up and lets you use Tuulit on more than one phone. When you create an account:
 
 - give an email address you control, and keep your password secure;
 - you are responsible for activity on your account; tell us if you think someone else has accessed it;
@@ -60,7 +60,7 @@ Ask Tuulit uses an AI model to write general, educational answers. AI answers ca
 
 ## Third-party services
 
-Tuulit relies on providers such as Google (Firebase, Gemini API), Cloudflare and Brevo, and is distributed through app stores such as Google Play. Their own terms may also apply when you use their services, for example the app store's terms when you download the app.
+Tuulit relies on providers such as Google (Firebase, Gemini API), Cloudflare, Netlify and Brevo, and is distributed through app stores such as Google Play. Their own terms may also apply when you use their services, for example the app store's terms when you download the app.
 
 ## Intellectual property
 

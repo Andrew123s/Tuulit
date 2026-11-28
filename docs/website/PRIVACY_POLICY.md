@@ -2,14 +2,14 @@
 
 > Generated from the published page https://tuulit.app/privacy (source: `website/src/pages/privacy.astro`). Edit the page, rebuild, then regenerate this file.
 
-**Version 1.0**
-**Effective 24 November 2026**
-**Last updated 24 November 2026**
+**Version 1.1**
+**Effective 28 November 2026**
+**Last updated 28 November 2026**
 
 ## Summary
 
-- **Tuulit works without an account.** Then your cycle, mood, symptom and journal records stay in an encrypted database on your phone, and we never receive them.
-- **Optional features send data only when you use them:** account backup, Ask Tuulit, Tuulit Connect and voice-note backup.
+- **Tuulit needs an account with a confirmed email address.** Your records are stored in an encrypted database on your phone and backed up to your private, access-protected space in our cloud database in Europe, so you can restore them on a new phone.
+- **Other features send data only when you use them:** Ask Tuulit, Tuulit Connect and voice-note backup.
 - **We don't sell your data, show ads, or use analytics or advertising trackers in the app.**
 - **You can export your data, delete it from your phone, and delete your account and cloud backup** from inside the app at any time.
 
@@ -33,15 +33,15 @@ On your phone, Tuulit stores:
 - **Your Ask Tuulit conversation history.** It is kept only on your phone and is never backed up to the cloud.
 - **Settings,** such as your name, cycle defaults, reminder preferences and your app-lock PIN. The PIN is stored only as a salted hash, never as the PIN itself.
 
-Data that only ever exists on your phone is not sent to us. Uninstalling the app, or using *You → Privacy → Delete all data on this phone*, erases it.
+Your Ask Tuulit history and your voice recordings (unless you back one up) never leave your phone. The rest is also backed up to your account, as described below. Signing out, uninstalling the app, or using *You → Privacy → Delete all data on this phone* erases the copy on that phone; your account and backup stay until you delete your account.
 
-## Data we process when you use optional features
+## Data we process in the cloud
 
   | Feature | Data | Why |
 |---|---|---|
-  | Account (optional) | Email address, a hashed password (held by Firebase Authentication), optional display name, account identifiers, sign-in timestamps | To create and secure your account and let you sign in on another phone, including across Android and iPhone |
- | Cloud backup (automatic once you have an account) | Your cycle records, daily logs (including journal notes), pain journal entries, Comfort Library and kit items, game scores, moments, a reference to backed-up voice notes, and the settings that follow you between devices (name, cycle defaults, regularity, Banana Mode, custom moods and symptoms, SOS messages, sleep routine, and whether Ask may use your summary) | To restore your data on a new phone and keep your phones in sync |
- | Emails | Email address and display name | To send the account emails you need: a welcome email, email verification, password reset and confirmation of account deletion. We don't send marketing emails. |
+  | Account (required) | Email address, a hashed password (held by Firebase Authentication), optional display name, account identifiers, sign-in timestamps | To create and secure your account and let you sign in on another phone, including across Android and iPhone |
+ | Cloud backup (automatic) | Your cycle records, daily logs (including journal notes), pain journal entries, Comfort Library and kit items, game scores, moments, a reference to backed-up voice notes, and the settings that follow you between devices (name, cycle defaults, regularity, Banana Mode, custom moods and symptoms, SOS messages, sleep routine, and whether Ask may use your summary) | To restore your data on a new phone and keep your phones in sync |
+ | Emails | Email address and display name | To send the account emails you need: a welcome email, email verification, password reset and confirmation of account deletion. Verification and password-reset emails are sent by Firebase Authentication; the others by Brevo. We don't send marketing emails. |
  | Ask Tuulit | Your question, up to the last 12 messages of that conversation, your language setting and, only if you switch on "Personal answers", a short summary (see [Ask Tuulit](#ai)) | To answer your question |
  | Tuulit Connect | Names, invite codes, the connection and its permissions, and the status fields you allow (see [Tuulit Connect](#connect)) | To share the updates you choose with the people you choose |
  | Notifications | A push token for your device, the platform (Android or iOS) and when it was last updated | To deliver Connect messages such as an SOS or a reply. Period and check-in reminders are scheduled on your phone and need no server. |
@@ -49,7 +49,7 @@ Data that only ever exists on your phone is not sent to us. Uninstalling the app
  | App integrity | An attestation token from Google Play Integrity (Android) or Apple App Attest (iPhone) | To check that requests to our server come from the genuine app, which protects against abuse |
  | Server logs and limits | Request metadata processed by our hosting provider; event types such as "question answered" or "account deleted", without the content; a daily usage counter linked to your account identifier | To run the service securely, limit abuse and fix problems |
  | Contact form on this website | Your name, email address, topic and message. Your IP address is kept for about 26 hours in a counter that limits how many messages can be sent in a day. | To reply to you, and to prevent spam |
- | Visiting this website | Technical data your browser sends (such as IP address, browser type and the page requested), processed by our host, Cloudflare. The website sets no cookies and uses no analytics. | To deliver the website securely |
+ | Visiting this website | Technical data your browser sends (such as IP address, browser type and the page requested), processed by our host, Netlify. The website sets no cookies and uses no analytics. | To deliver the website securely |
 
 We don't use the app to collect your location, contacts, photos, advertising identifiers or analytics. The app requests only these Android permissions: internet, notifications (for reminders and Connect), and microphone (only when you choose to record or dictate).
 
@@ -57,7 +57,7 @@ We don't use the app to collect your location, contacts, photos, advertising ide
 
 ## Health data and our legal bases
 
-Menstrual, reproductive, mood and symptom information is health data, a special category of personal data under the EU General Data Protection Regulation (GDPR). We process it in the cloud only when you choose a feature that needs it, and on the basis of your **explicit consent** (Art. 9(2)(a) GDPR). You can withdraw consent at any time by deleting your account and backup, switching off "Personal answers in Ask", or disconnecting a trusted person. Withdrawing doesn't affect processing that happened before.
+Menstrual, reproductive, mood and symptom information is health data, a special category of personal data under the EU General Data Protection Regulation (GDPR). We back it up to your account and process it for the features you use on the basis of your **explicit consent** (Art. 9(2)(a) GDPR). You can withdraw consent at any time by deleting your account and backup, switching off "Personal answers in Ask", or disconnecting a trusted person. Withdrawing doesn't affect processing that happened before.
 
 Our other legal bases are:
 
@@ -98,7 +98,8 @@ We use these providers to run Tuulit. They process data on our behalf and only f
 |---|---|---|
   | Google (Firebase) | Authentication, Cloud Firestore database (located in a European multi-region), Cloud Messaging, App Check | Account, backup, Connect, push tokens, integrity tokens |
  | Google (Gemini API) | AI answers for Ask Tuulit | Questions, recent messages and the optional summary |
- | Cloudflare | Our server (Workers), usage counters (KV), voice-note storage (R2), hosting of this website | Requests passing through our server, usage counters, backed-up voice notes, contact-form messages in transit |
+ | Cloudflare | Our server (Workers), usage counters (KV), voice-note storage (R2) | Requests passing through our server, usage counters, backed-up voice notes, contact-form messages in transit |
+ | Netlify | Hosting of this website | Technical data of website visits |
  | Brevo | Sending account emails and forwarding website enquiries to us | Email address, display name, email content |
 
 Some of these providers are based in, or may process data in, countries outside the European Economic Area, including the United States. Where that happens, the transfer relies on the safeguards these providers offer for international transfers, such as the European Commission's Standard Contractual Clauses or certification under the EU–US Data Privacy Framework.
@@ -138,7 +139,6 @@ No system is perfectly secure, but we work to protect your data and will notify 
 
 In the app you can:
 
-- use Tuulit without an account;
 - switch "Personal answers in Ask" on or off;
 - control each trusted person's permissions;
 - export your logs and pain entries as a CSV file;

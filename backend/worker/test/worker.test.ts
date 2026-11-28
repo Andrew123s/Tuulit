@@ -138,6 +138,10 @@ describe("contact form", () => {
     const env = { CONTACT_TO: "x@example.com" } as unknown as Env;
     const pre = await contact(new Request("https://w/v1/contact", { method: "OPTIONS", headers: { origin: "https://tuulit.app" } }), env);
     expect(pre.headers.get("access-control-allow-origin")).toBe("https://tuulit.app");
+    const netlify = await contact(new Request("https://w/v1/contact", { method: "OPTIONS", headers: { origin: "https://deploy-preview-3--tuulit.netlify.app" } }), env);
+    expect(netlify.headers.get("access-control-allow-origin")).toBe("https://deploy-preview-3--tuulit.netlify.app");
+    const otherSite = await contact(new Request("https://w/v1/contact", { method: "OPTIONS", headers: { origin: "https://tuulit-fake.netlify.app" } }), env);
+    expect(otherSite.headers.get("access-control-allow-origin")).toBeNull();
     const bad = await contact(new Request("https://w/v1/contact", { method: "POST", headers: { origin: "https://evil.example" }, body: "{}" }), env);
     expect(bad.status).toBe(403);
   });

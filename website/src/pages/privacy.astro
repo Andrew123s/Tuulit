@@ -23,7 +23,7 @@ const toc = [
 ---
 <LegalLayout
   title="Privacy Policy"
-  description="How Tuulit handles your data: what stays on your phone, what is processed when you use optional features, which providers are involved, and how to delete your data."
+  description="How Tuulit handles your data: what is stored on your phone, what your account and backup hold, which providers are involved, and how to delete your data."
   path="/privacy"
   intro="Tuulit handles some of the most personal information there is. This policy explains, in plain language, exactly what the app does with it."
   meta={[`Version ${p.version}`, `Effective ${p.effective}`, `Last updated ${p.updated}`]}
@@ -32,8 +32,8 @@ const toc = [
   <h2 id="summary">Summary</h2>
   <div class="callout">
     <ul>
-      <li><strong>Tuulit works without an account.</strong> Then your cycle, mood, symptom and journal records stay in an encrypted database on your phone, and we never receive them.</li>
-      <li><strong>Optional features send data only when you use them:</strong> account backup, Ask Tuulit, Tuulit Connect and voice-note backup.</li>
+      <li><strong>Tuulit needs an account with a confirmed email address.</strong> Your records are stored in an encrypted database on your phone and backed up to your private, access-protected space in our cloud database in Europe, so you can restore them on a new phone.</li>
+      <li><strong>Other features send data only when you use them:</strong> Ask Tuulit, Tuulit Connect and voice-note backup.</li>
       <li><strong>We don't sell your data, show ads, or use analytics or advertising trackers in the app.</strong></li>
       <li><strong>You can export your data, delete it from your phone, and delete your account and cloud backup</strong> from inside the app at any time.</li>
     </ul>
@@ -55,15 +55,15 @@ const toc = [
     <li><strong>Your Ask Tuulit conversation history.</strong> It is kept only on your phone and is never backed up to the cloud.</li>
     <li><strong>Settings,</strong> such as your name, cycle defaults, reminder preferences and your app-lock PIN. The PIN is stored only as a salted hash, never as the PIN itself.</li>
   </ul>
-  <p>Data that only ever exists on your phone is not sent to us. Uninstalling the app, or using <em>You → Privacy → Delete all data on this phone</em>, erases it.</p>
+  <p>Your Ask Tuulit history and your voice recordings (unless you back one up) never leave your phone. The rest is also backed up to your account, as described below. Signing out, uninstalling the app, or using <em>You → Privacy → Delete all data on this phone</em> erases the copy on that phone; your account and backup stay until you delete your account.</p>
 
-  <h2 id="collected">Data we process when you use optional features</h2>
+  <h2 id="collected">Data we process in the cloud</h2>
   <table>
     <thead><tr><th>Feature</th><th>Data</th><th>Why</th></tr></thead>
     <tbody>
-      <tr><td>Account (optional)</td><td>Email address, a hashed password (held by Firebase Authentication), optional display name, account identifiers, sign-in timestamps</td><td>To create and secure your account and let you sign in on another phone, including across Android and iPhone</td></tr>
-      <tr><td>Cloud backup (automatic once you have an account)</td><td>Your cycle records, daily logs (including journal notes), pain journal entries, Comfort Library and kit items, game scores, moments, a reference to backed-up voice notes, and the settings that follow you between devices (name, cycle defaults, regularity, Banana Mode, custom moods and symptoms, SOS messages, sleep routine, and whether Ask may use your summary)</td><td>To restore your data on a new phone and keep your phones in sync</td></tr>
-      <tr><td>Emails</td><td>Email address and display name</td><td>To send the account emails you need: a welcome email, email verification, password reset and confirmation of account deletion. We don't send marketing emails.</td></tr>
+      <tr><td>Account (required)</td><td>Email address, a hashed password (held by Firebase Authentication), optional display name, account identifiers, sign-in timestamps</td><td>To create and secure your account and let you sign in on another phone, including across Android and iPhone</td></tr>
+      <tr><td>Cloud backup (automatic)</td><td>Your cycle records, daily logs (including journal notes), pain journal entries, Comfort Library and kit items, game scores, moments, a reference to backed-up voice notes, and the settings that follow you between devices (name, cycle defaults, regularity, Banana Mode, custom moods and symptoms, SOS messages, sleep routine, and whether Ask may use your summary)</td><td>To restore your data on a new phone and keep your phones in sync</td></tr>
+      <tr><td>Emails</td><td>Email address and display name</td><td>To send the account emails you need: a welcome email, email verification, password reset and confirmation of account deletion. Verification and password-reset emails are sent by Firebase Authentication; the others by Brevo. We don't send marketing emails.</td></tr>
       <tr><td>Ask Tuulit</td><td>Your question, up to the last 12 messages of that conversation, your language setting and, only if you switch on "Personal answers", a short summary (see <a href="#ai">Ask Tuulit</a>)</td><td>To answer your question</td></tr>
       <tr><td>Tuulit Connect</td><td>Names, invite codes, the connection and its permissions, and the status fields you allow (see <a href="#connect">Tuulit Connect</a>)</td><td>To share the updates you choose with the people you choose</td></tr>
       <tr><td>Notifications</td><td>A push token for your device, the platform (Android or iOS) and when it was last updated</td><td>To deliver Connect messages such as an SOS or a reply. Period and check-in reminders are scheduled on your phone and need no server.</td></tr>
@@ -71,14 +71,14 @@ const toc = [
       <tr><td>App integrity</td><td>An attestation token from Google Play Integrity (Android) or Apple App Attest (iPhone)</td><td>To check that requests to our server come from the genuine app, which protects against abuse</td></tr>
       <tr><td>Server logs and limits</td><td>Request metadata processed by our hosting provider; event types such as "question answered" or "account deleted", without the content; a daily usage counter linked to your account identifier</td><td>To run the service securely, limit abuse and fix problems</td></tr>
       <tr><td>Contact form on this website</td><td>Your name, email address, topic and message. Your IP address is kept for about 26 hours in a counter that limits how many messages can be sent in a day.</td><td>To reply to you, and to prevent spam</td></tr>
-      <tr><td>Visiting this website</td><td>Technical data your browser sends (such as IP address, browser type and the page requested), processed by our host, Cloudflare. The website sets no cookies and uses no analytics.</td><td>To deliver the website securely</td></tr>
+      <tr><td>Visiting this website</td><td>Technical data your browser sends (such as IP address, browser type and the page requested), processed by our host, Netlify. The website sets no cookies and uses no analytics.</td><td>To deliver the website securely</td></tr>
     </tbody>
   </table>
   <p>We don't use the app to collect your location, contacts, photos, advertising identifiers or analytics. The app requests only these Android permissions: internet, notifications (for reminders and Connect), and microphone (only when you choose to record or dictate).</p>
   <p><strong>Dictation.</strong> When you dictate a note, the speech is converted to text by your phone's speech recognition service. Tuulit asks for on-device recognition where the phone supports it; otherwise your phone's provider (Google on Android, Apple on iPhone) may process the audio under its own terms. The text goes into your note on the phone.</p>
 
   <h2 id="health">Health data and our legal bases</h2>
-  <p>Menstrual, reproductive, mood and symptom information is health data, a special category of personal data under the EU General Data Protection Regulation (GDPR). We process it in the cloud only when you choose a feature that needs it, and on the basis of your <strong>explicit consent</strong> (Art. 9(2)(a) GDPR). You can withdraw consent at any time by deleting your account and backup, switching off "Personal answers in Ask", or disconnecting a trusted person. Withdrawing doesn't affect processing that happened before.</p>
+  <p>Menstrual, reproductive, mood and symptom information is health data, a special category of personal data under the EU General Data Protection Regulation (GDPR). We back it up to your account and process it for the features you use on the basis of your <strong>explicit consent</strong> (Art. 9(2)(a) GDPR). You can withdraw consent at any time by deleting your account and backup, switching off "Personal answers in Ask", or disconnecting a trusted person. Withdrawing doesn't affect processing that happened before.</p>
   <p>Our other legal bases are:</p>
   <ul>
     <li><strong>Performance of our agreement with you</strong> (Art. 6(1)(b) GDPR) for providing your account, backup, Connect and the features you request.</li>
@@ -116,7 +116,8 @@ const toc = [
     <tbody>
       <tr><td>Google (Firebase)</td><td>Authentication, Cloud Firestore database (located in a European multi-region), Cloud Messaging, App Check</td><td>Account, backup, Connect, push tokens, integrity tokens</td></tr>
       <tr><td>Google (Gemini API)</td><td>AI answers for Ask Tuulit</td><td>Questions, recent messages and the optional summary</td></tr>
-      <tr><td>Cloudflare</td><td>Our server (Workers), usage counters (KV), voice-note storage (R2), hosting of this website</td><td>Requests passing through our server, usage counters, backed-up voice notes, contact-form messages in transit</td></tr>
+      <tr><td>Cloudflare</td><td>Our server (Workers), usage counters (KV), voice-note storage (R2)</td><td>Requests passing through our server, usage counters, backed-up voice notes, contact-form messages in transit</td></tr>
+      <tr><td>Netlify</td><td>Hosting of this website</td><td>Technical data of website visits</td></tr>
       <tr><td>Brevo</td><td>Sending account emails and forwarding website enquiries to us</td><td>Email address, display name, email content</td></tr>
     </tbody>
   </table>
@@ -157,8 +158,7 @@ const toc = [
   <h2 id="rights">Your choices and rights</h2>
   <p>In the app you can:</p>
   <ul>
-    <li>use Tuulit without an account;</li>
-    <li>switch "Personal answers in Ask" on or off;</li>
+        <li>switch "Personal answers in Ask" on or off;</li>
     <li>control each trusted person's permissions;</li>
     <li>export your logs and pain entries as a CSV file;</li>
     <li>delete all data on your phone;</li>

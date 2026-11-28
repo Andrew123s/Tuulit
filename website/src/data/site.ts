@@ -24,6 +24,6 @@ export const site = {
   appStoreUrl: null as string | null,
 
   // Legal document versions.
-  privacy: { version: "1.0", effective: "24 November 2026", updated: "24 November 2026" },
-  terms: { version: "1.0", effective: "24 November 2026", updated: "24 November 2026" },
+  privacy: { version: "1.1", effective: "28 November 2026", updated: "28 November 2026" },
+  terms: { version: "1.1", effective: "28 November 2026", updated: "28 November 2026" },
 };

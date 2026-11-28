@@ -7,7 +7,7 @@ import { layout, sendEmail } from "./email";
    stored except the short-lived rate-limit counter. */
 
 export const CONTACT_TOPICS = ["General enquiry", "Technical support", "Privacy enquiry", "Data deletion", "Feedback"] as const;
-const ALLOWED_ORIGINS = [/^https:\/\/tuulit\.app$/, /^https:\/\/www\.tuulit\.app$/, /^https:\/\/[a-z0-9-]+\.tuulit-website\.pages\.dev$/, /^https:\/\/tuulit-website\.pages\.dev$/, /^http:\/\/localhost:\d+$/];
+const ALLOWED_ORIGINS = [/^https:\/\/tuulit\.app$/, /^https:\/\/www\.tuulit\.app$/, /^https:\/\/[a-z0-9-]+\.tuulit-website\.pages\.dev$/, /^https:\/\/tuulit-website\.pages\.dev$/, /^https:\/\/([a-z0-9-]+--)?tuulit(-website)?\.netlify\.app$/, /^http:\/\/localhost:\d+$/];
 const EMAIL = /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/;
 
 export interface ContactInput { name: string; email: string; topic: string; message: string; website?: string; startedAt?: number }

@@ -1,0 +1,10 @@
+# Netlify build for the tuulit.app website (Astro, static). See docs/website/DEPLOYMENT.md.
+# Security headers and redirects live in website/public/_headers and _redirects, which Netlify reads.
+[build]
+  base = "website"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+

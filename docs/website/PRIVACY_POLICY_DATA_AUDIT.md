@@ -79,6 +79,8 @@ These can't be filled in from the code. Nothing below has been invented on the w
 
 ## Google Play Data Safety form (draft answers)
 
+Since 2.3.0 an account is required, so the account and backup rows are **required**, not optional. The full, current answers are in `docs/PLAY_STORE_LISTING.md`.
+
 The privacy policy doesn't complete this form. Enter these answers in Play Console → App content → Data safety:
 
 - **Does the app collect or share user data?** Yes, it collects data. It doesn't share data with third parties for their own purposes. Service providers that process data on our behalf don't count as "sharing".
@@ -88,14 +90,14 @@ The privacy policy doesn't complete this form. Enter these answers in Play Conso
 
 | Category | Type | Collected | Optional? | Purpose |
 |---|---|---|---|---|
-| Personal info | Email address | Yes | Optional (account) | Account management, App functionality |
+| Personal info | Email address | Yes | Required (account) | Account management, App functionality |
 | Personal info | Name | Yes | Optional | App functionality |
-| Personal info | User IDs | Yes | Optional (account) | Account management, App functionality |
-| Health and fitness | Health info (cycle, symptoms, pain, medication notes) | Yes | Optional (backup, Ask summary) | App functionality |
+| Personal info | User IDs | Yes | Required (account) | Account management, App functionality |
+| Health and fitness | Health info (cycle, symptoms, pain, medication notes) | Yes | Required (automatic backup since 2.3.0) | App functionality |
 | Messages | Other in-app messages (Connect SOS and replies) | Yes | Optional | App functionality |
 | Audio | Voice or sound recordings | Yes | Optional (voice backup) | App functionality |
 | App info and performance | none | No | | |
-| Device or other IDs | Device or other IDs (FCM token) | Yes | Optional (account) | App functionality |
+| Device or other IDs | Device or other IDs (FCM token) | Yes | Required (push registration) | App functionality |
 
 - **Processed ephemerally:** Ask questions sent to the AI provider. They aren't stored on our server.
 - **Health apps declaration:** in Play Console, also complete **App content → Health apps**, and declare the app as menstrual health / period tracking.

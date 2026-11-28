@@ -34,7 +34,7 @@ Deletion is permanent and can't be undone.
 
 Deleting your account in the app also erases Tuulit's data on that phone. If you also used Tuulit on another phone, open the app there and use *You → Privacy → Delete all data on this phone*, or uninstall the app.
 
-If you never created an account, your data exists only on your phone. Delete it with *You → Privacy → Delete all data on this phone*, or by uninstalling the app. We never received it, so there is nothing for us to delete.
+Signing out also erases Tuulit's data from that phone, but keeps your account and backup so you can sign in again. Only deleting your account removes them.
 
 Want a copy first? *Cycle → Insights → Export* or *You → Privacy → Export my data* saves your logs and pain entries as a CSV file.
 
@@ -45,7 +45,7 @@ When you delete your account, everything shared through Connect is removed, so y
 ## What may remain
 
 - **Your Ask Tuulit history** is stored only on your phone and is erased with the app's data, as described above.
-- **Email delivery records and server logs** held by our providers (Brevo and Cloudflare) are kept only for their limited retention periods. Server logs don't contain your health data.
+- **Email delivery records and server logs** held by our providers (Brevo, Cloudflare and Netlify) are kept only for their limited retention periods. Server logs don't contain your health data.
 - **If you emailed us,** that correspondence stays in our support inbox for as long as needed to handle your request.
 - **Information we must keep by law** is kept only as long as the law requires.
 

@@ -1,6 +1,24 @@
 # Deploying the website
 
-**Target:** Cloudflare Pages project `tuulit-website`, custom domain `tuulit.app`.
+**Hosts supported:** Netlify (repo-root `netlify.toml`) or Cloudflare Pages. Both read `public/_headers` and `public/_redirects`. The privacy policy (version 1.1) names **Netlify** as the website host; if you use Cloudflare Pages instead, change that row in `src/pages/privacy.astro`.
+
+## Netlify
+
+1. In Netlify, go to **Add new project → Import an existing project → GitHub** → `Andrew123s/Tuulit`. Name the project **`tuulit`** (the contact form accepts `tuulit.netlify.app`, `tuulit-website.netlify.app` and their deploy previews; another name needs a change to `ALLOWED_ORIGINS` in `backend/worker/src/contact.ts`).
+2. Netlify reads `netlify.toml`: base `website`, command `npm run build`, publish `dist`, Node 20. Leave the UI build fields empty. No environment variables are needed.
+3. **Domain management → Add a domain** → `tuulit.app`, then add `www.tuulit.app` too. Keep DNS at Namecheap (external DNS) and set in Namecheap → Advanced DNS:
+
+| Type | Host | Value |
+|---|---|---|
+| A | `@` | `75.2.60.5` (Netlify's load balancer; check the value Netlify shows) |
+| CNAME | `www` | `tuulit.netlify.app` |
+
+   Delete the Namecheap parking `A @ 162.255.119.179` and `CNAME www parkingpage.namecheap.com` records. **Keep** the MX, SPF, `brevo-code`, `brevo1/brevo2._domainkey` and `_dmarc` records, or email stops working.
+4. When DNS resolves, Netlify issues the Let's Encrypt certificate automatically. Then turn on **Force HTTPS**. `_headers` sends HSTS with `preload`, so only submit the domain to the HSTS preload list once HTTPS works on `tuulit.app` and `www`.
+
+`/privacy`, `/terms` and the other pages are built as `privacy.html` and so on; Netlify serves them at the extensionless URL.
+
+## Cloudflare Pages (alternative)
 
 ## Build
 
@@ -13,7 +31,7 @@ npm run preview      # optional local check at http://localhost:4321
 
 Node 20 or later. There are no environment variables: the site has no secrets. Public settings (owner details, the contact endpoint and store links) live in `website/src/data/site.ts`.
 
-## Option A: Git integration (recommended)
+### Option A: Git integration
 
 1. In Cloudflare, go to **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → `Andrew123s/Tuulit`.
 2. Enter these settings:
@@ -28,7 +46,7 @@ Node 20 or later. There are no environment variables: the site has no secrets. P
 
 3. Every push to `main` deploys, and pull requests get preview URLs (`*.tuulit-website.pages.dev`). The contact form already accepts these preview URLs.
 
-## Option B: direct upload with Wrangler
+### Option B: direct upload with Wrangler
 
 ```
 cd website && npm run build

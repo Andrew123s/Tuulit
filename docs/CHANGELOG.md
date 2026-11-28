@@ -22,6 +22,12 @@ Root causes and design are in `docs/AUTH_AND_SESSION.md`.
 - Firestore rules and the Worker (Ask, media, Connect) require a confirmed email.
 - The Worker refuses malformed secrets with a `secret_invalid` log, and logs Brevo's error reason with addresses removed.
 
+## Website and store — 2026-11-28
+
+- Privacy policy and terms 1.1: an account is now required and backup is automatic; Netlify named as the website host; verification and reset emails come from Firebase.
+- `netlify.toml` added; the contact form accepts the `tuulit` Netlify site and its deploy previews (Worker redeployed).
+- `docs/PLAY_STORE_LISTING.md`: store listing, release notes, Data safety and declarations.
+
 ## 2.1.0 — 2026-11-23: warm, light-first UI redesign
 
 This release responds to tester feedback that 2.0 felt basic and depressing. Details are in `docs/UI_REDESIGN.md`.
