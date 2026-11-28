@@ -9,6 +9,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.net.Uri
+import app.tuulit.BuildConfig
+import app.tuulit.ui.designsystem.Radius
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -72,17 +79,25 @@ fun AuthScreen(startMode: AuthMode, onDone: () -> Unit, onClose: () -> Unit) {
     var info by remember { mutableStateOf<String?>(null) }
     var emailErr by remember { mutableStateOf<String?>(null) }
     var pwErr by remember { mutableStateOf<String?>(null) }
+    var agreed by remember { mutableStateOf(false) }
+    var agreeErr by remember { mutableStateOf(false) }
 
     fun submit() {
         error = null; info = null
         emailErr = Validation.email(email)
         pwErr = when (mode) { AuthMode.REGISTER -> Validation.password(password); AuthMode.SIGN_IN -> if (password.isEmpty()) "Enter your password." else null; else -> null }
-        if (emailErr != null || pwErr != null) return
+        agreeErr = mode == AuthMode.REGISTER && !agreed
+        if (emailErr != null || pwErr != null || agreeErr) return
         busy = true
         scope.launch {
             val r = when (mode) {
                 AuthMode.SIGN_IN -> c.auth.signIn(email, password)
-                AuthMode.REGISTER -> c.auth.register(email, password, name).also { if (it is AuthResult.Ok && name.isNotBlank()) c.prefs.setDisplayName(name) }
+                AuthMode.REGISTER -> c.auth.register(email, password, name).also {
+                    if (it is AuthResult.Ok) {
+                        if (name.isNotBlank()) c.prefs.setDisplayName(name)
+                        c.auth.currentUid?.let { uid -> c.rememberSignupConsent(uid) }
+                    }
+                }
                 AuthMode.FORGOT -> c.auth.sendPasswordReset(email)
             }
             busy = false
@@ -119,6 +134,13 @@ fun AuthScreen(startMode: AuthMode, onDone: () -> Unit, onClose: () -> Unit) {
                     error = pwErr, keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     visual = if (showPw) VisualTransformation.None else PasswordVisualTransformation(),
                     trailing = { IconBtn(TuulitIcons.Eye, if (showPw) "Hide password" else "Show password", { showPw = !showPw }) })
+            }
+            if (mode == AuthMode.REGISTER) {
+                VSpace(18.dp)
+                ConsentCheck(agreed, { agreed = it; agreeErr = false }, HealthConsent.CHECKBOX, agreeErr)
+                if (agreeErr) T("Tick the box to create your account. Tuulit can't work without storing your logs.", Tuulit.type.caption, Tuulit.colors.alert, Modifier.padding(top = 6.dp))
+                PolicyLinks(Modifier.padding(top = 6.dp))
+                T("By creating an account you accept the Terms of Use and confirm you're 16 or older.", Tuulit.type.caption, Tuulit.colors.inkMuted, Modifier.padding(top = 2.dp))
             }
             error?.let { Notice("That didn't work", it, Modifier.padding(top = 12.dp), kind = NoticeKind.MEDICAL) }
             info?.let { Notice("Check your inbox", it, Modifier.padding(top = 12.dp)) }
@@ -323,4 +345,100 @@ private fun KeyButton(label: String, onClick: () -> Unit) {
         Modifier.size(72.dp).clip(CircleShape).background(Tuulit.colors.sand).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { T(label, Tuulit.type.headline) }
+}
+
+
+/** Wording of the explicit health-data consent (GDPR Art. 9(2)(a)). Version: ConsentRepository.VERSION. */
+object HealthConsent {
+    const val CHECKBOX = "I agree that Tuulit stores and processes my health information (periods, symptoms, moods, pain and journal entries) " +
+        "to run the app, and backs it up to my account on servers in Europe, as described in the Privacy Policy."
+    const val WITHDRAW = "You can withdraw your consent at any time by deleting your account, which also deletes your backup."
+    const val TERMS_URL = "https://tuulit.app/terms"
+}
+
+/** A checkbox row for consent. The whole row is the touch target and is announced as a checkbox. */
+@Composable
+fun ConsentCheck(checked: Boolean, onChange: (Boolean) -> Unit, text: String, error: Boolean = false) {
+    val col = Tuulit.colors
+    val shape = RoundedCornerShape(Radius.md)
+    Row(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(if (checked) col.bananaSoft else col.oat)
+            .border(1.5.dp, if (error) col.alert else if (checked) col.banana else col.hairline, shape)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
+            .padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val box = RoundedCornerShape(7.dp)
+        Box(
+            Modifier.size(24.dp).clip(box).background(if (checked) col.ink else col.cream)
+                .border(1.5.dp, if (checked) col.ink else col.inkFaint, box),
+            contentAlignment = Alignment.Center,
+        ) { if (checked) Icon(TuulitIcons.Check, null, Modifier.size(16.dp), tint = col.onInk) }
+        T(text, Tuulit.type.bodySm, modifier = Modifier.weight(1f))
+    }
+}
+
+/** Links to the Privacy Policy and Terms on tuulit.app. */
+@Composable
+fun PolicyLinks(modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    fun open(url: String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        TButton("Privacy Policy", { open(BuildConfig.TUULIT_PRIVACY_URL) }, kind = ButtonKind.TEXT)
+        TButton("Terms of Use", { open(HealthConsent.TERMS_URL) }, kind = ButtonKind.TEXT)
+    }
+}
+
+/**
+ * Shown to a confirmed account that hasn't agreed to health-data processing yet (accounts from before
+ * 2.3.0, or after the consent wording changes). Nothing is backed up or restored until they agree.
+ * Declining leads to signing out (nothing uploaded, this phone's copy erased) or deleting the account.
+ */
+@Composable
+fun ConsentScreen() {
+    val c = container()
+    val scope = rememberCoroutineScope()
+    var agreed by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var declining by remember { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    FixedScreen {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Mascot(MascotMood.WARM, 72.dp, Modifier.padding(top = 24.dp))
+            T("Your health data", Tuulit.type.headline, modifier = Modifier.padding(top = 12.dp))
+            T("Tuulit keeps your logs in an encrypted database on your phone and backs them up to your account, " +
+                "so they're safe if you lose or change your phone. Because this is health information, we need your clear agreement first.",
+                Tuulit.type.bodySm, Tuulit.colors.inkMuted, Modifier.padding(top = 8.dp, bottom = 16.dp))
+            if (!declining) {
+                ConsentCheck(agreed, { agreed = it }, HealthConsent.CHECKBOX)
+                T(HealthConsent.WITHDRAW, Tuulit.type.caption, Tuulit.colors.inkMuted, Modifier.padding(top = 8.dp))
+                PolicyLinks(Modifier.padding(top = 4.dp))
+            } else {
+                Notice("Tuulit needs this to work", "Without your agreement we can't store or back up your logs, so you can't use Tuulit with this account. " +
+                    "You can sign out (nothing more is uploaded and this phone's copy is erased), or delete your account and everything in its backup.")
+                VSpace(14.dp)
+                Field("Password, to delete your account", password, { password = it; error = null },
+                    keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), visual = PasswordVisualTransformation())
+            }
+            error?.let { Notice("That didn't work", it, Modifier.padding(top = 12.dp), kind = NoticeKind.MEDICAL) }
+        }
+        if (!declining) {
+            TButton("Agree and continue", { busy = true; c.acceptConsent() }, Modifier.fillMaxWidth(), loading = busy, enabled = agreed)
+            TButton("I don't agree", { declining = true }, Modifier.fillMaxWidth().padding(top = 4.dp), kind = ButtonKind.TEXT)
+        } else {
+            TButton("Delete my account", {
+                busy = true
+                scope.launch {
+                    val r = c.account.deleteAccount(password)
+                    if (r is AuthResult.Failed) error = r.message
+                    busy = false
+                }
+            }, Modifier.fillMaxWidth(), kind = ButtonKind.DANGER, loading = busy, enabled = password.isNotEmpty() && !busy)
+            TButton("Sign out", { scope.launch { c.signOut(force = true) } }, Modifier.fillMaxWidth().padding(top = 4.dp), kind = ButtonKind.TEXT)
+            TButton("Go back", { declining = false; error = null }, Modifier.fillMaxWidth(), kind = ButtonKind.TEXT)
+        }
+    }
 }

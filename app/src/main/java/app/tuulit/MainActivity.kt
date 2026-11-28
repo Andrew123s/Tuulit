@@ -40,6 +40,7 @@ import app.tuulit.ui.auth.AuthScreen
 import app.tuulit.ui.auth.LockScreen
 import app.tuulit.ui.auth.AccountsUnavailableScreen
 import app.tuulit.ui.auth.RestoreScreen
+import app.tuulit.ui.auth.ConsentScreen
 import app.tuulit.ui.auth.VerifyEmailScreen
 import app.tuulit.ui.onboarding.Welcome
 import app.tuulit.data.remote.AuthState
@@ -91,6 +92,7 @@ class MainActivity : ComponentActivity() {
                     a is AuthState.Unavailable -> AccountsUnavailableScreen()
                     a is AuthState.SignedOut -> SignedOutGate()
                     a is AuthState.SignedIn && !a.emailVerified -> VerifyEmailScreen(a.email)
+                    session == AppContainer.Session.NeedsConsent -> ConsentScreen()
                     session is AppContainer.Session.Failed -> RestoreScreen((session as AppContainer.Session.Failed).message)
                     session != AppContainer.Session.Ready -> RestoreScreen(null)
                     s.appLockEnabled && !unlocked -> LockScreen(onUnlocked = { container.unlocked.value = true })

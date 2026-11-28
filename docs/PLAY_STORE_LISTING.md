@@ -1,4 +1,4 @@
-# Google Play listing: Tuulit 2.3.0
+# Google Play listing: Tuulit 2.3.1
 
 Copy each block into Play Console → **Grow users → Store presence → Main store listing**, and the release notes into the release. Character counts were checked against Play's limits.
 
@@ -65,7 +65,7 @@ Tuulit is for people aged 16 and over. It isn't a medical device and doesn't dia
 Made by Ycomspace in Germany.
 ```
 
-## Release notes for 2.3.0 (500 max)
+## Release notes for 2.3.1 (500 max)
 
 This is the first release on Google Play, so the notes introduce the app.
 
@@ -132,7 +132,7 @@ Ask Tuulit questions are sent to the AI provider and not stored on the server. P
 
 ## Before you submit
 
-1. **Explicit consent screen.** Since 2.3.0 every account backs up health data, and the privacy policy relies on explicit consent (Art. 9(2)(a) GDPR). The app doesn't yet show a consent statement or checkbox at sign-up. Add one before release (tracked in `docs/website/PRIVACY_POLICY_DATA_AUDIT.md`, item 5).
+1. ~~Explicit consent screen.~~ Added in 2.3.1: a consent checkbox at sign-up and a consent screen for existing accounts (`docs/AUTH_AND_SESSION.md`). Upload **2.3.1** (versionCode 6), not 2.3.0.
 2. **Impressum.** German operators need a legal notice with a postal address (audit item 1).
 3. **Gemini on a paid project**, so prompts aren't used for training (audit item 3).
 4. Website live on `https://tuulit.app` with the 1.1 policy (`docs/website/DEPLOYMENT.md`).

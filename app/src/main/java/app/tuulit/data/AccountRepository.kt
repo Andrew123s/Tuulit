@@ -58,10 +58,12 @@ class AccountRepository(
      *    so the person can choose; nothing is erased yet.
      * 2. Unregisters this phone's push token. 3. Signs out of Firebase. 4. Wipes local data.
      */
-    suspend fun signOut(force: Boolean = false, unregisterDevice: suspend (String) -> Unit): SignOutResult {
+    suspend fun signOut(force: Boolean = false, backup: Boolean = true, unregisterDevice: suspend (String) -> Unit): SignOutResult {
         if (auth.currentUid != null) {
-            val r = sync.sync()
-            if (r is app.tuulit.data.remote.SyncResult.Failed && !force) return SignOutResult.BackupFailed(r.message)
+            if (backup) {
+                val r = sync.sync()
+                if (r is app.tuulit.data.remote.SyncResult.Failed && !force) return SignOutResult.BackupFailed(r.message)
+            }
             runCatching { firebase.messaging?.token?.await()?.let { t -> unregisterDevice(t) } }
             runCatching { firebase.messaging?.deleteToken()?.await() }
         }

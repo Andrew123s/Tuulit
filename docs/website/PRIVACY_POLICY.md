@@ -39,7 +39,7 @@ Your Ask Tuulit history and your voice recordings (unless you back one up) never
 
   | Feature | Data | Why |
 |---|---|---|
-  | Account (required) | Email address, a hashed password (held by Firebase Authentication), optional display name, account identifiers, sign-in timestamps | To create and secure your account and let you sign in on another phone, including across Android and iPhone |
+  | Account (required) | Email address, a hashed password (held by Firebase Authentication), optional display name, account identifiers, sign-in timestamps, and a record of your health-data consent (wording version and time) | To create and secure your account and let you sign in on another phone, including across Android and iPhone |
  | Cloud backup (automatic) | Your cycle records, daily logs (including journal notes), pain journal entries, Comfort Library and kit items, game scores, moments, a reference to backed-up voice notes, and the settings that follow you between devices (name, cycle defaults, regularity, Banana Mode, custom moods and symptoms, SOS messages, sleep routine, and whether Ask may use your summary) | To restore your data on a new phone and keep your phones in sync |
  | Emails | Email address and display name | To send the account emails you need: a welcome email, email verification, password reset and confirmation of account deletion. Verification and password-reset emails are sent by Firebase Authentication; the others by Brevo. We don't send marketing emails. |
  | Ask Tuulit | Your question, up to the last 12 messages of that conversation, your language setting and, only if you switch on "Personal answers", a short summary (see [Ask Tuulit](#ai)) | To answer your question |

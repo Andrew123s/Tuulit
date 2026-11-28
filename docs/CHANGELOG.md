@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3.1 — 2026-11-28: explicit health-data consent
+
+### Added
+- Sign-up has a required consent checkbox for storing and backing up health data, links to the Privacy Policy and Terms, and a 16+ / Terms line.
+- Confirmed accounts without consent (older accounts, accounts made on iPhone) see a consent screen before anything is restored or backed up. Declining offers sign-out (no backup) or account deletion.
+- Consent is recorded on the account (`users/{uid}.healthConsent`: version, policy version, platform, time).
+
+### Changed
+- Foreground sync only runs once the session is ready, so nothing is uploaded before consent.
+- Sign-out can skip the backup (used when consent was declined).
+
 ## 2.3.0 — 2026-11-25: required accounts, real sign-out, Ask and email fixes
 
 Root causes and design are in `docs/AUTH_AND_SESSION.md`.

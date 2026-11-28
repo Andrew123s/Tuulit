@@ -67,6 +67,7 @@ class AppContainer(context: Context) {
     val media by lazy { MediaRepository(appContext, api) }
     val account by lazy { AccountRepository(appContext, firebase, auth, api, sync, media, dao, prefs) }
     val cycleState by lazy { CycleState(appScope, tracking, prefs) }
+    val consent by lazy { app.tuulit.data.remote.ConsentRepository(firebase) }
 
     /** True once the app-lock PIN has been entered in this process. */
     val unlocked = kotlinx.coroutines.flow.MutableStateFlow(false)
@@ -107,6 +108,8 @@ class AppContainer(context: Context) {
         object Idle : Session
         /** First sign-in on this phone: restoring the cloud backup before showing the app. */
         object Restoring : Session
+        /** Signed in and confirmed, but hasn't agreed to Tuulit processing their health data yet. Nothing syncs. */
+        object NeedsConsent : Session
         object Ready : Session
         data class Failed(val message: String) : Session
     }
@@ -122,10 +125,44 @@ class AppContainer(context: Context) {
     private suspend fun onAuthChanged(uid: String?, verified: Boolean) {
         if (uid == null || !verified) { session.value = Session.Idle; return }
         val owner = prefs.sessionUid()
+        // Read before a possible wipe: the consent ticked at sign-up belongs to the new account.
+        val pendingConsent = prefs.consentPendingUid()
         if (owner.isNotEmpty() && owner != uid) account.wipeUserData()
         prefs.setSessionUid(uid)
         carePlay.seedLibraryIfEmpty()
-        if (owner == uid && prefs.current().onboardingCompleted) {
+        returningOwner = owner == uid
+        if (pendingConsent == uid) {
+            giveConsent(uid)
+        } else if (prefs.consentVersion() != app.tuulit.data.remote.ConsentRepository.VERSION) {
+            // Not given on this phone: an older account, one made on another phone, or consent wording changed.
+            if (consent.hasConsented(uid) == true) prefs.setConsent(app.tuulit.data.remote.ConsentRepository.VERSION, recorded = true)
+            else { session.value = Session.NeedsConsent; return }
+        } else if (!prefs.consentRecorded()) {
+            appScope.launch { if (consent.record(uid)) prefs.setConsent(app.tuulit.data.remote.ConsentRepository.VERSION, recorded = true) }
+        }
+        openSession(uid)
+    }
+
+    private var returningOwner = false
+
+    /** Saves consent on the phone first, then on the account record (retried at the next sign-in if offline). */
+    private suspend fun giveConsent(uid: String) {
+        prefs.setConsent(app.tuulit.data.remote.ConsentRepository.VERSION, recorded = false)
+        prefs.setConsentPendingUid(null)
+        if (consent.record(uid)) prefs.setConsent(app.tuulit.data.remote.ConsentRepository.VERSION, recorded = true)
+    }
+
+    /** Called from the consent screen. */
+    fun acceptConsent() {
+        val uid = auth.currentUid ?: return
+        appScope.launch { giveConsent(uid); openSession(uid) }
+    }
+
+    /** Sign-up stores the tick until the new account is confirmed and the consent can be recorded. */
+    suspend fun rememberSignupConsent(uid: String) = prefs.setConsentPendingUid(uid)
+
+    private suspend fun openSession(uid: String) {
+        if (returningOwner && prefs.current().onboardingCompleted) {
             // Returning user on this phone: open straight away and merge the cloud copy in the background.
             session.value = Session.Ready
             sync.sync(fullPull = true)
@@ -153,10 +190,14 @@ class AppContainer(context: Context) {
     /** Lets the person use the app without the restore (offline); the next sync merges the backup in. */
     fun continueWithoutRestore() { session.value = Session.Ready }
 
-    /** Full sign-out: back up, unregister push, sign out, erase this account's data from the phone. */
+    /**
+     * Full sign-out: back up, unregister push, sign out, erase this account's data from the phone.
+     * Without consent nothing is backed up (the person declined), so only the local copy is erased.
+     */
     suspend fun signOut(force: Boolean = false): app.tuulit.data.SignOutResult {
         syncJob?.cancel()
-        val r = account.signOut(force) { connect.unregisterDevice(it) }
+        val backup = session.value != Session.NeedsConsent
+        val r = account.signOut(force, backup) { connect.unregisterDevice(it) }
         if (r is app.tuulit.data.SignOutResult.Done) {
             unlocked.value = false
             session.value = Session.Idle
@@ -183,6 +224,7 @@ class AppContainer(context: Context) {
         if (auth.currentUid == null) return
         // Picks up a confirmed email or a disabled/deleted account when the app comes back.
         if (!auth.isVerified) { appScope.launch { runCatching { auth.refresh() } }; return }
+        if (session.value != Session.Ready) return
         appScope.launch { sync.sync(fullPull = true) }
     }
 

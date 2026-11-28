@@ -70,7 +70,7 @@ These can't be filled in from the code. Nothing below has been invented on the w
    - Google Cloud/Firebase Data Processing Terms (Firebase console → Project settings → Privacy);
    - Cloudflare's DPA;
    - Brevo's DPA.
-5. **Explicit consent in the app.** Health data in the cloud relies on Art. 9(2)(a) explicit consent. Account creation, "Personal answers in Ask" and Connect should each show a clear consent statement or checkbox, with a link to the policy, before the first cloud processing. **This isn't in the app yet and should be added before release.**
+5. **Explicit consent in the app.** *Done on Android in 2.3.1 for the account and backup (sign-up checkbox, consent screen for existing accounts, record on `users/{uid}.healthConsent`); see `docs/AUTH_AND_SESSION.md`. Still to do on iPhone.* Health data in the cloud relies on Art. 9(2)(a) explicit consent. Account creation, "Personal answers in Ask" and Connect should each show a clear consent statement or checkbox, with a link to the policy, before the first cloud processing. **This isn't in the app yet and should be added before release.**
 6. **Minimum age.** The policy and terms say 16+, the GDPR Art. 8 age in Germany. Confirm.
 7. **Brevo sender.** `hello@tuulit.app` must be a verified sender in Brevo (domain authentication with DKIM and SPF records on `tuulit.app`). Otherwise account emails and contact-form forwarding will fail. See `NAMECHEAP_DNS_SETUP.md`.
 8. **Support address.** `ycomspacegh@gmail.com` is published as the contact. Optional: create `support@tuulit.app` (for example with Cloudflare Email Routing) and update `site.ts`.

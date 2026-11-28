@@ -18,6 +18,7 @@ App start
  ├─ Firebase not configured in this build → "Tuulit can't sign you in" (no way past)
  ├─ Signed out → Welcome → Create account | Sign in (forgot password inside)
  ├─ Signed in, email not confirmed → Verify-email screen
+ ├─ Signed in and confirmed, no health-data consent yet → Consent screen (nothing syncs)
  ├─ Signed in and confirmed
  │    ├─ first time on this phone → "Getting your Tuulit ready…" (full restore)
  │    │     └─ restore failed → "Try again" | "Continue without restoring"
@@ -35,6 +36,17 @@ App start
 - **Send the email again** uses Firebase's sender, with a 60-second cooldown and Firebase's own rate limit ("Too many attempts. Please wait a few minutes.").
 - It re-checks automatically every 10 seconds and whenever the app returns to the foreground.
 - **Use a different account** signs out. It can't loop: an unconfirmed account never owns or sees local data, so there is nothing to back up or erase.
+
+## Health-data consent (2.3.1)
+
+Backing up cycle and symptom data is processing health data, which needs explicit consent (GDPR Art. 9(2)(a)). Version `ConsentRepository.VERSION` (`2026-11-28`, pointing to privacy policy 1.1).
+
+- **Sign-up:** an unticked checkbox with the consent wording (`HealthConsent.CHECKBOX` in `ui/auth/Auth.kt`), links to the Privacy Policy and Terms, and "you accept the Terms and confirm you're 16 or older". The account can't be created without the tick. The tick is kept as `health_consent_pending_uid` until the email is confirmed.
+- **Record:** once confirmed, the app writes `users/{uid}.healthConsent = {version, policyVersion, platform, acceptedAt}` (owner-only under the existing rules). If offline, it is kept on the phone and retried at the next sign-in or app start.
+- **Existing accounts** (from before 2.3.1, or made on iPhone) and accounts whose record has an older version see the **consent screen** before anything is restored or backed up. "I don't agree" explains why Tuulit can't work without it and offers **Sign out** (no backup is made; the phone's copy is erased) or **Delete my account**.
+- **Withdrawal:** deleting the account (removes the record with the backup).
+- `syncOnForeground`, `scheduleSync` and device registration only run once the session is Ready, so nothing is uploaded before consent.
+- Not enforced in Firestore rules: the iPhone app doesn't ask for consent yet, and a rules check would block it. Add the same screen on iOS, then consider requiring `healthConsent` in the rules.
 
 ## Per-account local data
 

@@ -25,8 +25,8 @@ android {
     applicationId = "app.tuulit"
     minSdk = 26
     targetSdk = 36
-    versionCode = 5
-    versionName = "2.3.0"
+    versionCode = 6
+    versionName = "2.3.1"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     buildConfigField("String", "TUULIT_API_BASE_URL", "\"${setting("TUULIT_API_BASE_URL")}\"")

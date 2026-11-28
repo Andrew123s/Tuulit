@@ -125,6 +125,11 @@ class PreferencesRepository(private val context: Context) {
         val SYNCED_AT = longPreferencesKey("synced_settings_at")
         /** Firebase uid that owns the data on this phone; blank for data created before accounts were required. */
         val SESSION_UID = stringPreferencesKey("session_uid")
+        /** Health-data consent the session's account gave ("version"), and whether it reached the account record. */
+        val CONSENT_VERSION = stringPreferencesKey("health_consent_version")
+        val CONSENT_RECORDED = booleanPreferencesKey("health_consent_recorded")
+        /** Uid that ticked the consent box at sign-up, kept until that account is confirmed and the consent recorded. */
+        val CONSENT_PENDING_UID = stringPreferencesKey("health_consent_pending_uid")
     }
 
     private val store get() = context.tuulitPrefs
@@ -223,6 +228,12 @@ class PreferencesRepository(private val context: Context) {
     /** The account that owns the local data, or "" when none has claimed it yet. */
     suspend fun sessionUid(): String = store.data.first()[K.SESSION_UID] ?: ""
     suspend fun setSessionUid(uid: String) = edit { it[K.SESSION_UID] = uid }
+
+    suspend fun consentVersion(): String = store.data.first()[K.CONSENT_VERSION] ?: ""
+    suspend fun consentRecorded(): Boolean = store.data.first()[K.CONSENT_RECORDED] ?: false
+    suspend fun setConsent(version: String, recorded: Boolean) = edit { it[K.CONSENT_VERSION] = version; it[K.CONSENT_RECORDED] = recorded }
+    suspend fun consentPendingUid(): String = store.data.first()[K.CONSENT_PENDING_UID] ?: ""
+    suspend fun setConsentPendingUid(uid: String?) = edit { if (uid == null) it.remove(K.CONSENT_PENDING_UID) else it[K.CONSENT_PENDING_UID] = uid }
 
     /** Marks onboarding done, used when a returning account already has data in the cloud. */
     suspend fun markOnboarded() = edit { it[K.ONBOARDED] = true }
