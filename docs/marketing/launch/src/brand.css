@@ -1,0 +1,4 @@
+@font-face{font-family:Fraunces;src:url(../../../../website/public/fonts/fraunces.woff2);font-weight:300 700}
+@font-face{font-family:Jakarta;src:url(../../../../website/public/fonts/jakarta.woff2);font-weight:300 800}
+*{box-sizing:border-box;margin:0}
+body{overflow:hidden;font-family:Jakarta,sans-serif;color:#2b2320;-webkit-font-smoothing:antialiased}
