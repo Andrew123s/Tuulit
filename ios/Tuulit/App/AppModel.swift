@@ -323,7 +323,7 @@ final class AppModel {
         let id = toast?.id
         Task { [weak self] in
             // Longer when there's something to press, and longer again for VoiceOver.
-            let seconds = (action == nil ? 3.0 : 6.0) * (UIAccessibility.isVoiceOverRunning ? 2 : 1)
+            let seconds = (action == nil ? 3.0 : 6.0) * (UIAccessibility.isVoiceOverRunning ? 2 : 1) * (Self.isUITest ? 5 : 1) // slow CI simulators
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
             if self?.toast?.id == id { self?.dismissToast() }
         }

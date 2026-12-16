@@ -12,6 +12,15 @@ final class TuulitUITests: XCTestCase {
         app.launch()
     }
 
+    /// Keeps a picture of the screen when a test fails; CI uploads it.
+    override func record(_ issue: XCTIssue) {
+        var i = issue
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "failure"; shot.lifetime = .keepAlways
+        i.add(shot)
+        super.record(i)
+    }
+
     private func finishOnboarding() {
         app.buttons["onboarding.start"].tap()
         app.buttons["I'm not sure"].tap()
@@ -46,9 +55,13 @@ final class TuulitUITests: XCTestCase {
 
     func testLoggingAPeriodFillsTheRing() {
         finishOnboarding()
-        app.buttons["today.periodStarted"].tap()
-        XCTAssertTrue(element(containing: "Period logged").waitForExistence(timeout: 20))
-        XCTAssertTrue(element(containing: "Cycle day 1").waitForExistence(timeout: 20))
+        let start = app.buttons["today.periodStarted"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20), "Today offers to log a period")
+        start.tap()
+        let began = Date()
+        // What lasts first: the period is stored and the ring shows it. The message only stays for seconds.
+        XCTAssertTrue(element(containing: "Cycle day 1").waitForExistence(timeout: 20), "one tap logs the period")
+        XCTAssertTrue(element(containing: "Period logged").exists, "the message with Undo shows (looked after \(Date().timeIntervalSince(began)) s)")
     }
 
     func testLogSheetOpensAndSaves() {
