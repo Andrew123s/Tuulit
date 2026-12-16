@@ -21,10 +21,12 @@ struct RootView: View {
         let palette = dark ? Palette.dark : Palette.light
         ZStack {
             palette.cream.ignoresSafeArea()
-            if !model.settings.onboardingCompleted {
-                OnboardingFlow()
-            } else if model.settings.appLockEnabled && !model.unlocked {
+            if model.settings.onboardingCompleted && model.settings.appLockEnabled && !model.unlocked {
                 LockView()
+            } else if model.cloud == .needsConsent || model.cloud == .otherOwner {
+                ConsentView()
+            } else if !model.settings.onboardingCompleted {
+                OnboardingFlow()
             } else {
                 ShellView()
             }
@@ -58,6 +60,9 @@ struct LockView: View {
                 T(Date() < lockedUntil ? "Too many tries. Wait 30 seconds." : "That PIN didn't match.", .bodySm, c.alert).padding(.top, 12)
             }
             Spacer()
+            if model.settings.biometricUnlock, let name = AppModel.biometricName {
+                TButton("Use \(name)", kind: .text) { biometrics() }
+            }
             Keypad(onDigit: { d in
                 guard Date() >= lockedUntil, pin.count < 6 else { return }
                 pin += d
@@ -67,7 +72,10 @@ struct LockView: View {
         }
         .padding(.horizontal, 20)
         .sensoryFeedback(.error, trigger: wrong)
+        .onAppear(perform: biometrics)
     }
+
+    private func biometrics() { Task { if await model.unlockWithBiometrics() { model.unlocked = true } } }
 
     private func verify(final: Bool) {
         guard !checking else { return }

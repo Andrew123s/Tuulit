@@ -15,6 +15,8 @@ final class SyncService {
     private let auth: AuthService
     private let store: TuulitStore
     private let settings: SettingsStore
+    /// Set by AppModel: true only for a confirmed account that agreed to the backup.
+    var allowed: () -> Bool = { false }
     private var running = false
     private var pending: Task<Void, Never>?
     private let monitor = NWPathMonitor()
@@ -36,7 +38,7 @@ final class SyncService {
 
     /// Debounced push: many quick taps in the log composer become one Firestore batch.
     func scheduleSync() {
-        guard auth.currentUid != nil else { return }
+        guard allowed(), auth.currentUid != nil else { return }
         pending?.cancel()
         pending = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 4_000_000_000)
@@ -47,7 +49,7 @@ final class SyncService {
 
     @discardableResult
     func sync(fullPull: Bool = false) async -> SyncResult {
-        guard !running else { return .skipped }
+        guard !running, allowed() else { return .skipped }
         guard let db = firebase.firestore, let uid = auth.currentUid else { return .skipped }
         running = true
         defer { running = false }

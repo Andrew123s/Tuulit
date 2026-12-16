@@ -171,6 +171,12 @@ final class ConnectService {
             .setData(["token": token, "platform": "ios", "updatedAt": FieldValue.serverTimestamp()])
     }
 
+    /// Signing out: this phone stops receiving the account's pushes.
+    func unregisterDevice(token: String) async {
+        guard let db, let uid = auth.currentUid else { return }
+        try? await db.collection("users").document(uid).collection("devices").document(String(token.suffix(64))).delete()
+    }
+
     /// Client-side cleanup used when the Worker isn't deployed (account deletion fallback).
     func deleteAllMineClientSide() async {
         guard let db, let uid = auth.currentUid else { return }

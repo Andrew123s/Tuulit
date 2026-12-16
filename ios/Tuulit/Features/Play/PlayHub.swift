@@ -243,7 +243,7 @@ private struct AnswerRow: View {
                                                                lineWidth: state == .wrong ? 1.5 : 2))
             .opacity(state == .dim ? 0.45 : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScale())
         .disabled(!enabled)
         .padding(.top, 10)
         .accessibilityValue(state == .right ? "Correct answer" : state == .wrong ? "Your answer, not correct" : state == .chosen ? "Chosen" : "")

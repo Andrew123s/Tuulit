@@ -1,24 +1,36 @@
 import SwiftUI
 import TuulitCore
 
-/// The log composer, opened by the centre Log button. Every tap saves (text is debounced),
-/// exactly like Android's LogComposerSheet.
+/// The log sheet, opened by the centre Log button. Every tap saves (text is saved as you pause, and
+/// always before the sheet closes or the day changes).
+///
+/// The day and "Done" stay in place while the sections scroll. Drag the date sideways to change day:
+/// the page follows your finger, resists at today, and lands where the movement was heading.
 struct LogComposerView: View {
     let startDay: Int
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var c
     @Environment(\.dismiss) private var dismiss
-    @State private var day: Int = 0
+    @Environment(\.tuulitReducedMotion) private var reduced
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var phase
+    @State private var day: Int
     @State private var log = DailyLog(epochDay: 0)
     @State private var loadedDay: Int? = nil
+    @State private var forward = true
     @State private var moreOpen = false
     @State private var notesOpen = false
     @State private var showAllSymptoms = false
     @State private var newMood = ""
     @State private var newSymptom = ""
-    @State private var confirmDelete = false
-    @State private var firstChange = true
+    @State private var saved = false
+    @State private var cleared: DailyLog?
     @State private var textSave: Task<Void, Never>?
+    @State private var pendingText = false
+    @State private var width: CGFloat = 375
+    @GestureState(resetTransaction: Transaction(animation: Motion.flick)) private var drag: CGFloat = 0
+
+    init(startDay: Int) { self.startDay = startDay; _day = State(initialValue: startDay) }
 
     private let symptomIcons: [String: IconDef] = [
         "Cramps": Icons.pain, "Headache": Icons.info, "Back pain": Icons.stretch, "Breast tenderness": Icons.care, "Bloating": Icons.food,
@@ -26,79 +38,202 @@ struct LogComposerView: View {
         "Mood changes": Icons.breath,
     ]
 
+    private var today: Int { Dates.today() }
+
     var body: some View {
-        let today = Dates.today()
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    IconBtn(Icons.chevL, "Previous day") { day -= 1 }
-                    Spacer()
-                    VStack(spacing: 2) {
-                        T(day == today ? "Today" : day == today - 1 ? "Yesterday" : Dates.day(day), .headline).accessibilityAddTraits(.isHeader)
-                        T("\(Dates.day(day)) · saves as you tap", .caption, c.inkMuted)
-                    }
-                    Spacer()
-                    IconBtn(Icons.chevR, "Next day", enabled: day < today) { day += 1 }
-                }
-                .padding(.top, 20)
-
                 if loadedDay == day { sections(today) }
             }
-            .padding(.horizontal, 20).padding(.bottom, 30)
+            .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 24)
+            .frame(maxWidth: 600).frame(maxWidth: .infinity)
+            .id(day)
+            .transition(pageTransition)
+            .offset(x: reduced ? 0 : drag)
+            .opacity(1 - Double(min(abs(drag) / max(width, 1), 1)) * 0.7)
         }
         .scrollDismissesKeyboard(.interactively)
+        .scrollClipDisabled(false)
+        .safeAreaInset(edge: .top, spacing: 0) { header }
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .background(c.cream.ignoresSafeArea())
+        .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width } })
+        .onAppear { if loadedDay == nil { load(day) } }
+        .onDisappear { finish() }
+        .onChange(of: phase) { _, p in if p != .active { flushText() } }
+        .sensoryFeedback(.selection, trigger: log.flow) { _, _ in loadedDay == day }
+        .sensoryFeedback(.selection, trigger: log.moodScore) { _, _ in loadedDay == day }
+        .sensoryFeedback(.selection, trigger: day)
+    }
+
+    private var pageTransition: AnyTransition {
+        reduced ? .opacity : .asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                                         removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity))
+    }
+
+    // MARK: pinned header and footer
+
+    private var dayTitle: String { day == today ? "Today" : day == today - 1 ? "Yesterday" : Dates.day(day) }
+
+    private var header: some View {
+        HStack {
+            IconBtn(Icons.chevL, "Previous day") { go(-1) }
+            VStack(spacing: 2) {
+                T(dayTitle, .headline, lines: 1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 4) {
+                    if saved { TIcon(Icons.check, size: 12, color: c.inkMuted).transition(.scale.combined(with: .opacity)) }
+                    T(saved ? "Saved" : "\(Dates.day(day)) · saves as you tap", .caption, c.inkMuted, lines: 1).minimumScaleFactor(0.8).contentTransition(.opacity)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .offset(x: reduced ? 0 : drag * 0.35)
+            .accessibilityElement(children: .combine)
+            .accessibilityAdjustableAction { go($0 == .increment ? 1 : -1) }
+            IconBtn(Icons.chevR, "Next day", enabled: day < today) { go(1) }
+        }
+        .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 10)
+        .frame(maxWidth: 600).frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .simultaneousGesture(daySwipe)
         .background(c.cream)
-        .onAppear { if day == 0 { day = startDay } }
-        .onChange(of: day, initial: false) { _, d in load(d) }
-        .task { if loadedDay == nil { day = startDay; load(startDay) } }
-        .sensoryFeedback(.selection, trigger: log.flow)
+        .overlay(alignment: .bottom) { EdgeFade(side: .top).frame(height: 14).offset(y: 14) }
+        .zIndex(1)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    private var footer: some View {
+        VStack(spacing: 8) {
+            if cleared != nil {
+                HStack(spacing: 10) {
+                    T("Day cleared", .label, c.onInk).frame(maxWidth: .infinity, alignment: .leading)
+                    Button { undoClear() } label: { T("Undo", .label, c.onInk).underline().padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle()) }
+                        .buttonStyle(PressScale())
+                        .accessibilityIdentifier("log.undo")
+                }
+                .padding(.leading, 18).padding(.trailing, 10)
+                .background(c.ink, in: Capsule())
+                .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
+            TButton("Done", kind: .banana, icon: Icons.check, fullWidth: true) {
+                flushText()
+                model.showToast(log.isEmpty ? "Nothing logged for this day" : "Saved for \(Dates.short(day))")
+                dismiss()
+            }
+            .accessibilityIdentifier("log.done")
+        }
+        .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 8)
+        .frame(maxWidth: 600).frame(maxWidth: .infinity)
+        .background(c.cream.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { EdgeFade(side: .bottom).frame(height: 18).offset(y: -18) }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    // MARK: changing day
+
+    private var daySwipe: some Gesture {
+        DragGesture(minimumDistance: 10)
+            .updating($drag) { v, s, _ in
+                guard s != 0 || abs(v.translation.width) > abs(v.translation.height) else { return }
+                // There is nothing after today, so dragging that way only stretches.
+                s = day >= today && v.translation.width < 0 ? Motion.rubberBand(v.translation.width, dimension: width) : v.translation.width
+            }
+            .onEnded { v in
+                guard abs(v.translation.width) > abs(v.translation.height) else { return }
+                let projected = v.predictedEndTranslation.width
+                if projected > width * 0.35 { go(-1, flicked: true) } else if projected < -width * 0.35 { go(1, flicked: true) }
+            }
+    }
+
+    private func go(_ by: Int, flicked: Bool = false) {
+        let target = day + by
+        guard target <= today else { return }
+        finish()
+        forward = by > 0
+        withAnimation(reduced ? Motion.fade : flicked ? Motion.flick : Motion.settle) { day = target; load(target) }
     }
 
     private func load(_ d: Int) {
-        textSave?.cancel()
-        firstChange = true
         log = model.tracking.dailyLog(d) ?? DailyLog(epochDay: d)
         loadedDay = d
+        saved = false
     }
 
+    // MARK: saving
+
     private func change(debounce: Bool = false, _ f: (inout DailyLog) -> Void) {
-        f(&log)
-        let next = log
+        if cleared != nil { commitClear() }
+        withAnimation(reduced ? nil : Motion.settle) { f(&log) }
         textSave?.cancel()
-        let save = {
-            model.tracking.saveDailyLog(next)
-            model.carePlay.unlock(.FIRST_LOG)
-            if next.flow.level >= FlowIntensity.LIGHT.level { model.carePlay.unlock(.FIRST_PERIOD) }
-        }
         if debounce {
+            pendingText = true
             textSave = Task { try? await Task.sleep(nanoseconds: 600_000_000); if !Task.isCancelled { save() } }
         } else {
             save()
-            if firstChange { model.showToast("Saved") }
         }
-        firstChange = false
+    }
+
+    private func save() {
+        pendingText = false
+        model.tracking.saveDailyLog(log)
+        if !log.isEmpty { model.carePlay.unlock(.FIRST_LOG) }
+        if log.flow.level >= FlowIntensity.LIGHT.level { model.carePlay.unlock(.FIRST_PERIOD) }
+        withAnimation(Motion.fade) { saved = true }
+    }
+
+    /// Writes typed text that is still waiting for a pause in typing.
+    private func flushText() {
+        textSave?.cancel()
+        if pendingText { save() }
+    }
+
+    private func finish() { flushText(); commitClear() }
+
+    private func clearDay() {
+        flushText()
+        let before = log
+        model.tracking.deleteDailyLog(day)
+        withAnimation(Motion.gentle(reduced)) { load(day); cleared = before }
+        UIAccessibility.post(notification: .announcement, argument: "Day cleared. Undo is at the bottom.")
+    }
+
+    private func undoClear() {
+        guard let before = cleared else { return }
+        model.tracking.saveDailyLog(before)
+        withAnimation(Motion.gentle(reduced)) { cleared = nil; load(day) }
+    }
+
+    /// The day's recording is only removed once Undo is no longer offered.
+    private func commitClear() {
+        guard let before = cleared else { return }
+        model.media.deleteLocal(before.epochDay)
+        withAnimation(Motion.gentle(reduced)) { cleared = nil }
     }
 
     @ViewBuilder private func sections(_ today: Int) -> some View {
-        GroupTitle("Period").padding(.top, 18)
-        HStack {
+        let big = typeSize.isAccessibilitySize
+        GroupTitle("Period").padding(.top, 6)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: big ? 3 : 5), spacing: 10) {
             ForEach(FlowIntensity.allCases, id: \.self) { f in
                 FlowStep(flow: f, on: log.flow == f) { change { $0.flow = f } }
-                if f != .HEAVY { Spacer(minLength: 0) }
             }
         }
+        .padding(.top, 4)
         if log.flow.level >= FlowIntensity.LIGHT.level {
-            TButton("My period ended today", kind: .text) { model.tracking.logPeriodEnd(day); model.showToast("Period end saved") }
+            TButton(day == today ? "My period ended today" : "My period ended on \(Dates.short(day))", kind: .text) {
+                model.tracking.logPeriodEnd(day)
+                withAnimation(Motion.fade) { saved = true }
+                UIAccessibility.post(notification: .announcement, argument: "Period end saved")
+            }
         }
 
         GroupTitle("Mood").padding(.top, 18)
-        HStack {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: big ? 3 : 5), spacing: 10) {
             ForEach(1...5, id: \.self) { s in
                 let on = log.moodScore == s
                 Button { change { $0.moodScore = $0.moodScore == s ? 0 : s } } label: {
                     VStack(spacing: 2) {
                         MoodBlob(score: s, selected: on, size: 52)
-                        T(TrackingCatalog.moodFaceLabels[s - 1], .caption, on ? c.ink : c.inkMuted)
+                        T(TrackingCatalog.moodFaceLabels[s - 1], .caption, on ? c.ink : c.inkMuted, lines: 1).minimumScaleFactor(0.8)
                     }.frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PressScale())
@@ -124,10 +259,10 @@ struct LogComposerView: View {
         T("Tap to add. Tap again for moderate, then severe.", .caption, c.inkFaint).padding(.bottom, 8)
         let all = uniq(TrackingCatalog.defaultSymptoms + model.settings.customSymptoms)
         let shown = showAllSymptoms ? all : Array(all.prefix(8))
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: big ? 2 : 4), spacing: 8) {
             ForEach(shown, id: \.self) { name in symptomTile(name) }
         }
-        if !showAllSymptoms && all.count > 8 { TButton("All symptoms", kind: .text) { showAllSymptoms = true } }
+        if !showAllSymptoms && all.count > 8 { TButton("All symptoms", kind: .text) { withAnimation(Motion.gentle(reduced)) { showAllSymptoms = true } } }
         if showAllSymptoms {
             HStack {
                 Field(label: "", text: $newSymptom, placeholder: "Add your own symptom", onSubmit: addSymptom)
@@ -173,24 +308,9 @@ struct LogComposerView: View {
                              onBackedUp: { key in change { $0.voiceNoteKey = key } })
             }
         }
-        TButton("Done", kind: .banana, icon: Icons.check, fullWidth: true) {
-            model.showToast(log.isEmpty ? "Nothing logged for this day" : "Saved for \(Dates.short(day))")
-            dismiss()
-        }
-        .padding(.top, 20)
-        .accessibilityIdentifier("log.done")
-        if !log.isEmpty && !confirmDelete {
-            TButton("Clear this day", kind: .text) { confirmDelete = true }.padding(.top, 12)
-        }
-        if confirmDelete {
-            HStack(spacing: 10) {
-                TButton("Keep it", kind: .quiet, fullWidth: true) { confirmDelete = false }
-                TButton("Clear day", kind: .danger, fullWidth: true) {
-                    model.tracking.deleteDailyLog(day); model.media.deleteLocal(day)
-                    confirmDelete = false; load(day); model.showToast("Day cleared")
-                }
-            }
-            .padding(.top, 8)
+        if !log.isEmpty {
+            TButton("Clear this day", kind: .text, icon: Icons.trash, action: clearDay).padding(.top, 16)
+                .accessibilityIdentifier("log.clear")
         }
     }
 
@@ -242,6 +362,9 @@ struct LogComposerView: View {
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(on ? c.fertile : .clear, lineWidth: 2))
         }
         .buttonStyle(PressScale())
+        .sensoryFeedback(trigger: sev) { _, new in
+            switch new { case .MILD: .impact(weight: .light); case .MODERATE: .impact(weight: .medium); case .SEVERE: .impact(weight: .heavy); case nil: .selection }
+        }
         .accessibilityLabel("\(name), \(sev.map { $0.label.lowercased() } ?? "not logged")")
         .accessibilityHint("Tap to change severity")
     }
@@ -260,9 +383,10 @@ private struct FlowStep: View {
                     if flow == .NONE { TIcon(Icons.close, size: 18) }
                     else { TIcon(Icons.drop, size: CGFloat(10 + flow.level * 4), color: on ? c.onPeriod : c.periodDeep) }
                 }
-                T(flow == .NONE ? "None" : flow.label, .caption, on ? c.ink : c.inkMuted, lines: 1)
+                T(flow == .NONE ? "None" : flow.label, .caption, on ? c.ink : c.inkMuted, lines: 1).minimumScaleFactor(0.8)
             }
-            .frame(width: 60)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressScale())
         .accessibilityLabel(flow == .NONE ? "No flow" : "\(flow.label) flow")
@@ -279,13 +403,16 @@ struct EnergyBars: View {
             ForEach(1...5, id: \.self) { i in
                 Button { onSet(i) } label: {
                     RoundedRectangle(cornerRadius: 10, style: .continuous).fill(i <= value ? c.banana : c.sand).frame(height: CGFloat(14 + i * 8))
+                        // The whole column is the target, not just the short bar.
+                        .frame(maxWidth: .infinity, minHeight: 56, alignment: .bottom).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressScale(scale: 0.94))
                 .accessibilityLabel("Energy \(i), \(TrackingCatalog.energyLabels[i - 1].1)")
                 .accessibilityAddTraits(i == value ? [.isSelected] : [])
             }
         }
         .frame(height: 56)
+        .sensoryFeedback(.selection, trigger: value)
         .padding(.top, 6)
     }
 }
@@ -295,8 +422,9 @@ private struct DisclosureRow: View {
     let detail: String?
     @Binding var open: Bool
     @Environment(\.palette) private var c
+    @Environment(\.tuulitReducedMotion) private var reduced
     var body: some View {
-        Button { withAnimation(.easeOut(duration: 0.2)) { open.toggle() } } label: {
+        Button { withAnimation(Motion.gentle(reduced)) { open.toggle() } } label: {
             VStack(spacing: 0) {
                 HStack {
                     T(title, .subtitle)
@@ -309,7 +437,7 @@ private struct DisclosureRow: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressRow())
         .accessibilityValue(open ? "Expanded" : "Collapsed")
     }
 }

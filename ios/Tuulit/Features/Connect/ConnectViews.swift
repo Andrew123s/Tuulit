@@ -14,7 +14,9 @@ private struct ConnectGate: View {
                 if showSignIn { TButton("Sign in or create an account", kind: .text) { model.push(.auth(.signIn)) } }
             }
             .padding(.top, 12)
-        case .signedIn: EmptyView()
+        case .signedIn:
+            if model.cloud == .needsEmail { VerifyEmailNotice().padding(.top, 12) }
+            else if model.cloud == .checking { Notice("You're offline", "Connect needs a connection.", icon: Icons.wifi).padding(.top, 12) }
         }
     }
 }
@@ -23,16 +25,29 @@ struct ConnectView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var c
     @State private var editSos = false
+    @State private var alertsOff = false
 
     var body: some View {
         ScreenScroll(bottomPad: 40) {
-            AppBar("Connect", onBack: { model.pop() })
+            AppBar("Connect")
             Illustration(kind: .heart, size: 96, bg: c.roseSoft).padding(.top, 6)
             T("Let someone in, on your terms.", .display).padding(.top, 14)
             T("They only see what you switch on. Symptoms, moods and notes are never shared.", .bodySm, c.inkMuted).padding(.top, 6)
             ConnectGate()
-            if model.auth.state.isSignedIn {
+            if model.cloud == .ready {
                 if !model.sync.isOnline { Notice("You're offline", "Connect updates will go out when you're back online.", icon: Icons.wifi).padding(.top, 12) }
+                if alertsOff && !(model.connect.myPeople.isEmpty && model.connect.sharingWithMe.isEmpty) {
+                    Notice(title: "Get their messages", message: "Allow notifications to see an SOS or a reply from your person. Tuulit never sends marketing.", icon: Icons.bell) {
+                        TButton("Allow notifications", kind: .text) {
+                            Task {
+                                let ok = await model.reminders.requestPermission()
+                                alertsOff = !ok
+                                if !ok, let u = URL(string: UIApplication.openNotificationSettingsURLString) { _ = await UIApplication.shared.open(u) }
+                            }
+                        }
+                    }
+                    .padding(.top, 12)
+                }
                 GroupTitle("People who can see your updates").padding(.top, 20)
                 if model.connect.myPeople.isEmpty { T("No one yet.", .bodySm, c.inkMuted).padding(.vertical, 8) }
                 ForEach(Array(model.connect.myPeople.enumerated()), id: \.element.id) { i, p in
@@ -55,6 +70,7 @@ struct ConnectView: View {
                 TButton("Edit SOS messages", kind: .text, icon: Icons.edit) { editSos = true }
             }
         }
+        .task { alertsOff = !(await model.reminders.isAllowed()) }
         .sheet(isPresented: $editSos) { EditSOSSheet().presentationDetents([.large]) }
     }
 }
@@ -98,12 +114,12 @@ struct InviteView: View {
 
     var body: some View {
         ScreenScroll(bottomPad: 40) {
-            AppBar(close: true, onBack: { model.pop() })
+            AppBar()
             T("Invite your person", .display).padding(.top, 8)
             T("They install Tuulit and enter this code. They'll only see what you switch on, and you can disconnect any time.", .bodySm, c.inkMuted)
                 .padding(.top, 8).padding(.bottom, 20)
             ConnectGate(showSignIn: false)
-            if model.auth.state.isSignedIn {
+            if model.cloud == .ready {
                 if let inv = invite {
                     Panel(padding: 28) {
                         VStack(spacing: 8) {
@@ -115,7 +131,7 @@ struct InviteView: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    T("When they accept, you'll get a notification. Everything starts switched off until you choose what they can see.", .bodySm, c.inkMuted).padding(.top, 16)
+                    T("When they accept, they appear in Connect. Everything starts switched off until you choose what they can see.", .bodySm, c.inkMuted).padding(.top, 16)
                     ShareLink(item: "Join me on Tuulit so I can share period updates with you. Open Connect → \"I have an invite code\" and enter \(inv.code).") {
                         HStack { TIcon(Icons.share, size: 18, color: c.onInk); T("Send invite", .label, c.onInk) }
                             .frame(maxWidth: .infinity, minHeight: 52).background(c.ink, in: Capsule())
@@ -147,11 +163,11 @@ struct AcceptInviteView: View {
 
     var body: some View {
         ScreenScroll(bottomPad: 40) {
-            AppBar(close: true, onBack: { model.pop() })
+            AppBar()
             T("Enter an invite code", .display).padding(.top, 8)
             T("You'll see only the updates they choose to share.", .bodySm, c.inkMuted).padding(.top, 8).padding(.bottom, 20)
             ConnectGate()
-            if model.auth.state.isSignedIn {
+            if model.cloud == .ready {
                 Field(label: "Invite code", text: Binding(get: { code }, set: { code = String($0.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(6)); error = nil }),
                       placeholder: "e.g. 4K8P2Q", keyboard: .asciiCapable)
                 Field(label: "Your name, as they'll see it", text: Binding(get: { name }, set: { name = $0.take(40) })).padding(.top, 14)
@@ -189,7 +205,7 @@ struct PersonView: View {
     var body: some View {
         let p = model.connect.myPeople.first { $0.id == id }
         ScreenScroll(bottomPad: 40) {
-            AppBar(p?.memberName ?? "Trusted person", onBack: { model.pop() })
+            AppBar(p?.memberName ?? "Trusted person")
             if let p {
                 HStack(spacing: 12) {
                     Avatar(name: p.memberName, size: 56)
@@ -252,7 +268,7 @@ struct PartnerView: View {
         let soon = status?.periodSoonOn
         let rough = status?.roughDayAt.map { Dates.epochDay(ofMillis: $0) == today } ?? false
         ScreenScroll(bottomPad: 40) {
-            AppBar(onBack: { model.pop() })
+            AppBar()
             if model.connect.loaded && conn == nil {
                 EmptyState(title: "This connection has ended", message: "They may have disconnected.")
             } else {

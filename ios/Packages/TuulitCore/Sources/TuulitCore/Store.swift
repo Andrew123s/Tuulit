@@ -175,6 +175,15 @@ public protocol StoreBackend: AnyObject {
     func load() -> Data?
     func save(_ data: Data) throws
     func erase()
+    /// True when saved data exists but couldn't be read (for example while the phone is locked).
+    var isBlocked: Bool { get }
+    /// Keeps a copy of data that no longer decodes, so it is never silently overwritten.
+    func quarantine()
+}
+
+public extension StoreBackend {
+    var isBlocked: Bool { false }
+    func quarantine() {}
 }
 
 public final class MemoryBackend: StoreBackend {
@@ -191,9 +200,34 @@ public final class FileBackend: StoreBackend {
     public let url: URL
     public init(url: URL) { self.url = url }
 
-    public func load() -> Data? { try? Data(contentsOf: url) }
+    private let lock = NSLock()
+    private var blocked = false
+    public var isBlocked: Bool { lock.lock(); defer { lock.unlock() }; return blocked }
+
+    /// nil when there is nothing saved, or when the file can't be read yet. In the second case saving
+    /// is refused until a later load succeeds, so real logs are never replaced by an empty store.
+    public func load() -> Data? {
+        lock.lock(); defer { lock.unlock() }
+        guard FileManager.default.fileExists(atPath: url.path) else { blocked = false; return nil }
+        let data = try? Data(contentsOf: url)
+        blocked = data == nil
+        return data
+    }
+
+    public func quarantine() {
+        let copy = url.appendingPathExtension("unreadable")
+        try? FileManager.default.removeItem(at: copy)
+        try? FileManager.default.copyItem(at: url, to: copy)
+        #if os(iOS) || os(macOS)
+        var u = copy
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? u.setResourceValues(values)
+        #endif
+    }
 
     public func save(_ data: Data) throws {
+        if isBlocked { throw CocoaError(.fileReadNoPermission) }
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         #if os(iOS)
         try data.write(to: url, options: [.atomic, .completeFileProtection])
@@ -208,7 +242,11 @@ public final class FileBackend: StoreBackend {
         #endif
     }
 
-    public func erase() { try? FileManager.default.removeItem(at: url) }
+    public func erase() {
+        lock.lock(); blocked = false; lock.unlock()
+        try? FileManager.default.removeItem(at: url)
+        try? FileManager.default.removeItem(at: url.appendingPathExtension("unreadable"))
+    }
 }
 
 // MARK: - Store
@@ -223,11 +261,20 @@ public final class TuulitStore: @unchecked Sendable {
 
     public init(backend: StoreBackend) {
         self.backend = backend
-        if let raw = backend.load(), let decoded = try? JSONDecoder().decode(TuulitData.self, from: raw) {
-            data = TuulitStore.migrate(decoded)
-        } else {
-            data = TuulitData()
-        }
+        data = TuulitStore.loadData(backend) ?? TuulitData()
+    }
+
+    private static func loadData(_ backend: StoreBackend) -> TuulitData? {
+        guard let raw = backend.load() else { return nil }
+        guard let decoded = try? JSONDecoder().decode(TuulitData.self, from: raw) else { backend.quarantine(); return nil }
+        return migrate(decoded)
+    }
+
+    /// Call when the app becomes active. If the file was unreadable at launch (phone locked), loads it now.
+    public func reloadIfBlocked() {
+        guard backend.isBlocked, let fresh = TuulitStore.loadData(backend) else { return }
+        lock.lock(); data = fresh; let callbacks = Array(observers.values); lock.unlock()
+        callbacks.forEach { $0() }
     }
 
     public static func inMemory() -> TuulitStore { TuulitStore(backend: MemoryBackend()) }
@@ -258,13 +305,22 @@ public final class TuulitStore: @unchecked Sendable {
         return result
     }
 
+    /// Set when a write failed (phone locked, disk full); retried by `flush`. Only used on `writeQueue`.
+    private var unsaved: Data?
+
     private func persist(_ snapshot: TuulitData) {
         guard let encoded = try? JSONEncoder().encode(snapshot) else { return }
-        writeQueue.async { [backend] in try? backend.save(encoded) }
+        writeQueue.async { [self] in
+            do { try backend.save(encoded); unsaved = nil } catch { unsaved = encoded }
+        }
     }
 
-    /// Waits for pending disk writes (tests, app backgrounding).
-    public func flush() { writeQueue.sync {} }
+    /// Waits for pending disk writes and retries a failed one (tests, backgrounding, returning to the app).
+    public func flush() {
+        writeQueue.sync {
+            if let d = unsaved, !backend.isBlocked, (try? backend.save(d)) != nil { unsaved = nil }
+        }
+    }
 
     @discardableResult
     public func observe(_ callback: @escaping () -> Void) -> UUID {
@@ -278,7 +334,7 @@ public final class TuulitStore: @unchecked Sendable {
     /// Erases everything (Wipe this device / account deletion).
     public func wipe() {
         lock.lock(); data = TuulitData(); let callbacks = Array(observers.values); lock.unlock()
-        writeQueue.sync { backend.erase() }
+        writeQueue.sync { unsaved = nil; backend.erase() }
         callbacks.forEach { $0() }
     }
 }

@@ -16,7 +16,8 @@ struct TuulitApp: App {
             RootView()
                 .environment(model)
                 .onAppear { delegate.model = model }
-                .task(id: model.auth.state.uid) { await model.onAuthOrForeground() }
+                .task(id: model.auth.state) { await model.onAuthOrForeground() }
+                .onChange(of: model.sync.isOnline) { _, online in if online { Task { await model.onAuthOrForeground() } } }
                 .onChange(of: phase) { _, p in
                     switch p {
                     case .background: model.didEnterBackground()
@@ -36,10 +37,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
-        if FirebaseApp.app() != nil {
-            Messaging.messaging().delegate = self
-            application.registerForRemoteNotifications()
-        }
+        // Registering for pushes waits until someone signs in and agrees to the backup (AppModel.enablePush).
+        if FirebaseApp.app() != nil { Messaging.messaging().delegate = self }
         return true
     }
 
@@ -51,7 +50,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         guard let fcmToken else { return }
         Task { @MainActor in
             PushTokens.fcmToken = fcmToken
-            if let model, model.auth.state.isSignedIn { await model.connect.registerDevice(token: fcmToken) }
+            if let model, model.cloud == .ready { await model.connect.registerDevice(token: fcmToken) }
         }
     }
 

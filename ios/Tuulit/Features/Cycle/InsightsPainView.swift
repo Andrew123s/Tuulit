@@ -23,7 +23,7 @@ struct InsightsView: View {
         let i = snap.insights
         let lengths = i.cycleLengthsHistory.map(\.count)
         ScreenScroll(bottomPad: 40) {
-            AppBar(title: "Insights", onBack: { model.pop() }) {
+            AppBar(title: "Insights") {
                 ShareLink(item: CSVExport(csv: model.tracking.exportCSV()), preview: SharePreview("Tuulit export")) {
                     TIcon(Icons.download, size: 20).frame(width: 44, height: 44).background(c.sand, in: Circle())
                 }
@@ -189,7 +189,7 @@ struct PainJournalView: View {
         let snap = model.snapshot
         let warn = MedicalSafetyGuard.assess(notes)
         ScreenScroll(bottomPad: 40) {
-            AppBar("Pain Journal", onBack: { model.pop() })
+            AppBar("Pain Journal")
             Panel(padding: 18) {
                 HStack {
                     T("How bad is it right now?", .subtitle)
@@ -203,7 +203,7 @@ struct PainJournalView: View {
                             T("\(n)", .label, on ? c.onPeriod : c.ink).frame(maxWidth: .infinity, minHeight: 44)
                                 .background(on ? c.period : fill ? c.periodSoft : c.sand, in: RoundedRectangle(cornerRadius: 8))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressScale())
                         .accessibilityLabel("Pain \(n) of 10")
                         .accessibilityAddTraits(on ? [.isSelected] : [])
                     }

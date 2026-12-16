@@ -7,8 +7,9 @@ import TuulitCore
 
 /// Firebase is optional at runtime, exactly like Android: without GoogleService-Info.plist the app
 /// runs in local-only mode and every account feature explains why it's unavailable.
+/// `ios/tools/preflight.py` refuses a release without that file.
 final class FirebaseService {
-    static let notConfiguredMessage = "Accounts aren't set up in this build yet. Add the Firebase configuration (see docs/IOS_FIREBASE_SETUP.md)."
+    static let notConfiguredMessage = "Accounts aren't available right now. Everything you log still works on this phone."
 
     let isConfigured: Bool
 

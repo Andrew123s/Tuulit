@@ -42,7 +42,7 @@ struct TButton: View {
                 T(title, .label, colors.fg, lines: 2)
             }
             .padding(.horizontal, kind == .text ? 6 : (small ? 14 : 22))
-            .frame(minHeight: small ? 40 : (kind == .text ? 44 : 52))
+            .frame(minHeight: small || kind == .text ? 44 : 52)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .background(colors.bg, in: Capsule())
             .contentShape(Capsule())
@@ -51,16 +51,6 @@ struct TButton: View {
         .opacity(enabled ? 1 : 0.38)
         .disabled(!enabled || loading)
         .accessibilityLabel(title)
-    }
-}
-
-/// Gentle press feedback; respects Reduce Motion.
-struct PressScale: ButtonStyle {
-    @Environment(\.tuulitReducedMotion) private var reduced
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduced ? 0.96 : 1)
-            .animation(reduced ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -104,10 +94,13 @@ struct Chip: View {
                 T(label, .label, c.ink, lines: 1)
             }
             .padding(.horizontal, 16)
-            .frame(minHeight: 40)
+            .frame(minHeight: 44)
             .background(selected ? c.peach : c.sand, in: Capsule())
+            .contentShape(Capsule())
+            .animation(Motion.fade, value: selected)
         }
         .buttonStyle(PressScale())
+        .sensoryFeedback(.selection, trigger: selected)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }
@@ -115,11 +108,16 @@ struct Chip: View {
 /// Wrapping row, the equivalent of Compose FlowRow.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    /// An item wider than the row (large text sizes) is given the row's width instead of overflowing.
+    private func size(_ v: LayoutSubview, _ maxW: CGFloat) -> CGSize {
+        let s = v.sizeThatFits(.unspecified)
+        return s.width > maxW ? v.sizeThatFits(ProposedViewSize(width: maxW, height: nil)) : s
+    }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxW = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowH: CGFloat = 0, widest: CGFloat = 0
         for v in subviews {
-            let s = v.sizeThatFits(.unspecified)
+            let s = size(v, maxW)
             if x > 0 && x + s.width > maxW { y += rowH + spacing; x = 0; rowH = 0 }
             x += s.width + spacing; rowH = max(rowH, s.height); widest = max(widest, x - spacing)
         }
@@ -128,7 +126,7 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, rowH: CGFloat = 0
         for v in subviews {
-            let s = v.sizeThatFits(.unspecified)
+            let s = size(v, bounds.width)
             if x > bounds.minX && x + s.width > bounds.maxX { y += rowH + spacing; x = bounds.minX; rowH = 0 }
             v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
             x += s.width + spacing; rowH = max(rowH, s.height)
@@ -136,27 +134,58 @@ struct FlowLayout: Layout {
     }
 }
 
+/// Segmented control. Tap a segment, or drag the thumb: it follows the finger, resists at the
+/// ends and lands where the movement was heading.
 struct Segmented: View {
     let options: [String]
     @Binding var selection: Int
     @Environment(\.palette) private var c
+    @Environment(\.tuulitReducedMotion) private var reduced
+    @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 48
+    @GestureState(resetTransaction: Transaction(animation: Motion.flick)) private var drag: CGFloat? = nil
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(options.indices, id: \.self) { i in
-                Button { selection = i } label: {
-                    T(options[i], .label, selection == i ? c.ink : c.inkMuted, lines: 1)
-                        .frame(maxWidth: .infinity, minHeight: 40)
-                        .background(selection == i ? c.oat : .clear, in: Capsule())
-                        .contentShape(Capsule())
+        GeometryReader { g in
+            let width = max(1, (g.size.width - 8) / CGFloat(max(1, options.count)))
+            let rest = width * CGFloat(selection)
+            let x = drag.map { Motion.banded(rest + $0, in: 0...(width * CGFloat(options.count - 1)), dimension: width) } ?? rest
+            ZStack(alignment: .leading) {
+                Capsule().fill(c.oat)
+                    .shadow(color: Color.black.opacity(c.isDark ? 0.3 : 0.08), radius: 4, y: 1)
+                    .frame(width: width)
+                    .scaleEffect(drag != nil && !reduced ? 0.97 : 1)
+                    .offset(x: x)
+                HStack(spacing: 0) {
+                    ForEach(options.indices, id: \.self) { i in
+                        Button { withAnimation(Motion.gentle(reduced)) { selection = i } } label: {
+                            T(options[i], .label, selection == i ? c.ink : c.inkMuted, lines: 1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(PressScale())
+                        .accessibilityAddTraits(selection == i ? [.isSelected] : [])
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selection == i ? [.isSelected] : [])
             }
+            .padding(4)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 10)
+                    .updating($drag) { v, state, _ in
+                        let onThumb = Motion.nearestStop(v.startLocation.x - 4 - width / 2, width: width, count: options.count) == selection
+                        if state != nil || (onThumb && abs(v.translation.width) > abs(v.translation.height)) { state = v.translation.width }
+                    }
+                    .onEnded { v in
+                        guard Motion.nearestStop(v.startLocation.x - 4 - width / 2, width: width, count: options.count) == selection,
+                              abs(v.translation.width) > abs(v.translation.height) else { return }
+                        let target = Motion.nearestStop(rest + v.predictedEndTranslation.width, width: width, count: options.count)
+                        withAnimation(reduced ? Motion.fade : Motion.flick) { selection = target }
+                    }
+            )
         }
-        .padding(4)
+        .frame(height: height)
         .background(c.sand, in: Capsule())
-        .animation(.easeOut(duration: 0.15), value: selection)
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
@@ -249,7 +278,7 @@ struct ListRow<Leading: View, Trailing: View>: View {
 
     var body: some View {
         if let action {
-            Button(action: action) { content }.buttonStyle(.plain)
+            Button(action: action) { content }.buttonStyle(PressRow())
         } else {
             content.accessibilityElement(children: .combine)
         }
@@ -608,46 +637,61 @@ struct Keypad: View {
 
 // MARK: - Screen scaffolds
 
+/// Which tab's root screen this is, so tapping the selected tab scrolls it back to the top.
+private struct TabRootKey: EnvironmentKey { static let defaultValue: Tab? = nil }
+extension EnvironmentValues {
+    var tabRoot: Tab? { get { self[TabRootKey.self] } set { self[TabRootKey.self] = newValue } }
+}
+
 /// Scrolling screen with the standard 20 pt gutters and a width cap for large phones.
 struct ScreenScroll<Content: View>: View {
     var bottomPad: CGFloat = 120
     @ViewBuilder var content: () -> Content
+    @Environment(AppModel.self) private var model
     @Environment(\.palette) private var c
+    @Environment(\.tabRoot) private var tabRoot
+    @Environment(\.tuulitReducedMotion) private var reduced
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) { content() }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Color.clear.frame(height: 0).id("top")
+                    content()
+                }
                 .padding(.horizontal, 20)
                 .padding(.bottom, bottomPad)
                 .frame(maxWidth: 600)
                 .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: model.scrollToTop) { _, _ in
+                guard let tabRoot, model.tab == tabRoot else { return }
+                withAnimation(reduced ? nil : Motion.settle) { proxy.scrollTo("top", anchor: .top) }
+            }
         }
-        .scrollDismissesKeyboard(.interactively)
         .background(c.cream.ignoresSafeArea())
+        .overlay(alignment: .top) {
+            // Tab roots have no navigation bar, so content fades out under the clock instead of colliding with it.
+            if tabRoot != nil { EdgeFade(side: .top).frame(height: 12).background(alignment: .bottom) { c.cream.ignoresSafeArea(edges: .top).frame(height: 1) } }
+        }
     }
 }
 
-/// Top bar for pushed screens (the system back swipe still works).
+/// Title and actions for a pushed screen, in the system navigation bar: the back button, the swipe
+/// back and the scroll edge all behave as they do everywhere else on iPhone.
 struct AppBar<Action: View>: View {
     var title = ""
-    var close = false
-    let onBack: (() -> Void)?
     @ViewBuilder var action: () -> Action
 
     var body: some View {
-        HStack {
-            if let onBack { IconBtn(close ? Icons.close : Icons.back, close ? "Close" : "Back", action: onBack) }
-            else { Color.clear.frame(width: 44, height: 44) }
-            Spacer()
-            T(title, .subtitle, lines: 1).accessibilityAddTraits(.isHeader)
-            Spacer()
-            action().frame(minWidth: 44)
-        }
-        .frame(height: 56)
+        Color.clear.frame(height: 0)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { action() } }
     }
 }
 
 extension AppBar where Action == EmptyView {
-    init(_ title: String = "", close: Bool = false, onBack: (() -> Void)?) {
-        self.init(title: title, close: close, onBack: onBack, action: { EmptyView() })
-    }
+    init(_ title: String = "") { self.init(title: title, action: { EmptyView() }) }
 }

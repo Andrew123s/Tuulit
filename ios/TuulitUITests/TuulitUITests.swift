@@ -18,9 +18,7 @@ final class TuulitUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["How long are your cycles, usually?"].waitForExistence(timeout: 5))
         app.buttons["onboarding.continue"].tap()
         XCTAssertTrue(app.staticTexts["Your data stays on this phone."].waitForExistence(timeout: 5))
-        // Leave reminders off so no permission prompt interrupts the test.
-        let reminders = app.switches["Gentle reminders"]
-        if reminders.exists, (reminders.value as? String) == "1" { reminders.tap() }
+        // Reminders are off until the person asks for them, so no permission prompt appears here.
         app.buttons["onboarding.finish"].tap()
     }
 
@@ -60,6 +58,51 @@ final class TuulitUITests: XCTestCase {
         XCTAssertTrue(element(containing: "saves as you tap").exists)
         app.buttons["log.done"].tap()
         XCTAssertTrue(app.staticTexts["Let's get to know your cycle."].waitForExistence(timeout: 5))
+    }
+
+    func testLogSheetKeepsADayAndCanUndoClearing() {
+        finishOnboarding()
+        app.buttons["tab.log"].tap()
+        XCTAssertTrue(app.buttons["Medium flow"].waitForExistence(timeout: 5))
+        app.buttons["Medium flow"].tap()
+        XCTAssertTrue(element(containing: "Saved").waitForExistence(timeout: 3))
+        // Another day and back: the first day is still there.
+        app.buttons["Previous day"].tap()
+        XCTAssertTrue(element(containing: "Yesterday").waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Medium flow"].isSelected)
+        app.buttons["Next day"].tap()
+        XCTAssertTrue(element(containing: "Today").waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Medium flow"].isSelected)
+        XCTAssertFalse(app.buttons["Next day"].isEnabled, "the future can't be logged")
+        // Clearing can be undone.
+        let clear = app.buttons["log.clear"]
+        clear.swipeUpUntilHittable(in: app)
+        clear.tap()
+        XCTAssertTrue(app.buttons["log.undo"].waitForExistence(timeout: 3))
+        app.buttons["log.undo"].tap()
+        XCTAssertTrue(app.buttons["log.clear"].waitForExistence(timeout: 3))
+        app.buttons["log.done"].tap()
+        XCTAssertTrue(element(containing: "Cycle day 1").waitForExistence(timeout: 5))
+    }
+
+    func testSettingsHelpShowsSourcesAndLegalLinks() {
+        finishOnboarding()
+        app.buttons["Profile and settings"].tap()
+        let help = element(containing: "Help and about")
+        XCTAssertTrue(help.waitForExistence(timeout: 5))
+        help.swipeUpUntilHittable(in: app)
+        help.tap()
+        for text in ["Cycle length, ovulation", "Contact support", "Privacy Policy", "Terms of Use"] {
+            XCTAssertTrue(element(containing: text).waitForExistence(timeout: 5), text)
+        }
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(element(containing: "Privacy and security").waitForExistence(timeout: 5), "the system back button works")
+    }
+
+    func testNotNowNeverAsksForPermissions() {
+        finishOnboarding()
+        XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.waitForExistence(timeout: 2),
+                       "no permission is requested before the feature that needs it")
     }
 
     func testStressSmashPlaysAndFinishes() {

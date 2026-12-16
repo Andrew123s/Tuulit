@@ -3,8 +3,8 @@ import AVFoundation
 import Speech
 import TuulitCore
 
-/// Voice journaling. "Dictate" turns speech into the day's note (on-device recognition when the
-/// phone supports it). "Record" keeps an AAC audio note in app-private storage; signed-in people
+/// Voice journaling. "Dictate" turns speech into the day's note with on-device recognition only, so
+/// speech never leaves the phone. "Record" keeps an AAC audio note in app-private storage; signed-in people
 /// can back it up to private R2 storage. The microphone is requested at the moment of use.
 @MainActor
 @Observable
@@ -12,6 +12,8 @@ final class VoiceRecorder: NSObject, AVAudioPlayerDelegate {
     enum Mode { case dictate, record, play }
     var mode: Mode? = nil
     var status: String? = nil
+    /// True when the microphone or speech recognition was refused, so the way back is Settings.
+    var denied = false
     private var recorder: AVAudioRecorder?
     private var player: AVAudioPlayer?
     private let engine = AVAudioEngine()
@@ -25,7 +27,8 @@ final class VoiceRecorder: NSObject, AVAudioPlayerDelegate {
     }
 
     func startRecording(to url: URL) async {
-        guard await micAllowed() else { status = "Microphone access is off. You can allow it in Settings."; return }
+        denied = false
+        guard await micAllowed() else { denied = true; status = "Microphone access is off. You can allow it in Settings."; return }
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
@@ -54,10 +57,12 @@ final class VoiceRecorder: NSObject, AVAudioPlayerDelegate {
     }
 
     func startDictation() async {
-        guard await micAllowed() else { status = "Microphone access is off. You can allow it in Settings."; return }
+        denied = false
+        guard await micAllowed() else { denied = true; status = "Microphone access is off. You can allow it in Settings."; return }
         let auth = await withCheckedContinuation { cont in SFSpeechRecognizer.requestAuthorization { cont.resume(returning: $0) } }
-        guard auth == .authorized, let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else {
-            status = "Speech recognition isn't available on this phone."; return
+        guard auth == .authorized else { denied = true; status = "Speech recognition is off. You can allow it in Settings."; return }
+        guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
+            status = "Private dictation isn't available in your language yet. You can type or record instead."; return
         }
         do {
             let session = AVAudioSession.sharedInstance()
@@ -65,10 +70,12 @@ final class VoiceRecorder: NSObject, AVAudioPlayerDelegate {
             try session.setActive(true, options: .notifyOthersOnDeactivation)
             let req = SFSpeechAudioBufferRecognitionRequest()
             req.shouldReportPartialResults = true
-            if recognizer.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
+            req.requiresOnDeviceRecognition = true
             request = req
             transcript = ""
             let input = engine.inputNode
+            // No usable microphone input (for example during a call): starting the engine would crash.
+            guard input.outputFormat(forBus: 0).sampleRate > 0 else { status = "The microphone is busy. Try again in a moment."; return }
             input.removeTap(onBus: 0)
             input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { [weak req] buf, _ in req?.append(buf) }
             engine.prepare()
@@ -135,7 +142,7 @@ struct VoiceJournal: View {
             }
             if hasRecording && voice.mode == nil {
                 HStack(spacing: 8) {
-                    if model.auth.state.isSignedIn && !hasKey {
+                    if model.cloud == .ready && !hasKey {
                         TButton("Back up recording", kind: .text) {
                             voice.status = "Uploading…"
                             Task {
@@ -150,6 +157,9 @@ struct VoiceJournal: View {
                 }
             }
             if let s = voice.status { T(s, .caption, c.inkFaint).accessibilityAddTraits(.updatesFrequently) }
+            if voice.denied {
+                TButton("Open Settings", kind: .text) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+            }
         }
         .padding(.top, 4)
         .onAppear { voice.onTranscript = onTranscript; hasRecording = model.media.hasLocal(day) }

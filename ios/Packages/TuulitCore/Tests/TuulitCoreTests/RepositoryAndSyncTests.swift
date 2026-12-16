@@ -264,3 +264,53 @@ final class SyncMergeTests: XCTestCase {
         XCTAssertNil(code.rangeOfCharacter(from: CharacterSet(charactersIn: "IO01")))
     }
 }
+
+/// The store must never replace saved logs with an empty file.
+final class StoreSafetyTests: XCTestCase {
+    private final class LockedBackend: StoreBackend {
+        var saved: Data?
+        var locked = true
+        private(set) var isBlocked = false
+        init(_ d: Data) { saved = d }
+        func load() -> Data? { isBlocked = locked; return locked ? nil : saved }
+        func save(_ data: Data) throws { if isBlocked { throw CocoaError(.fileReadNoPermission) }; saved = data }
+        func erase() { saved = nil }
+    }
+
+    func testUnreadableFileIsNeverOverwritten() throws {
+        let source = TuulitStore.inMemory()
+        TrackingRepository(store: source).saveDailyLog(DailyLog(epochDay: 100, moodScore: 4))
+        let original = try JSONEncoder().encode(source.read { $0 })
+        let backend = LockedBackend(original)
+        let store = TuulitStore(backend: backend)
+        store.write { $0.achievements["X"] = 1 }
+        store.flush()
+        XCTAssertEqual(backend.saved, original, "a locked file is left alone")
+        backend.locked = false
+        store.reloadIfBlocked()
+        XCTAssertEqual(store.read { $0.liveDays.count }, 1, "the logs come back once the file is readable")
+    }
+
+    func testDamagedFileIsKeptAside() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("tuulit-\(UUID().uuidString).store")
+        try Data("not json".utf8).write(to: url)
+        let backend = FileBackend(url: url)
+        _ = TuulitStore(backend: backend)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.appendingPathExtension("unreadable").path))
+        backend.erase()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testConsentSettingsSurviveReloadButNeverSync() throws {
+        let store = MemorySettingsStore()
+        store.setConsentPendingUid("u1")
+        store.setHealthConsent(version: "v1", recorded: true)
+        store.setAiConsent(version: "a1")
+        store.setSessionUid("u1")
+        XCTAssertEqual(store.current.consentPendingUid, "", "recording consent clears the pending tick")
+        let back = try JSONDecoder().decode(UserSettings.self, from: JSONEncoder().encode(store.current))
+        XCTAssertEqual(back, store.current)
+        for key in ["healthConsentVersion", "aiConsentVersion", "sessionUid", "biometricUnlock", "pinHash"] { XCTAssertNil(store.current.syncedMap[key]) }
+    }
+}
+

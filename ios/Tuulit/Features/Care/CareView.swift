@@ -121,7 +121,7 @@ private struct ComfortSection: View {
                 }
             }
             .padding(.top, 14)
-            .animation(.easeOut(duration: 0.2), value: cat)
+            .animation(Motion.settle, value: cat)
 
             HStack {
                 T("Your comfort library", .title)
@@ -144,7 +144,7 @@ private struct ComfortSection: View {
                 .padding(.top, 6)
             }
 
-            Button { withAnimation { flagsOpen.toggle() } } label: {
+            Button { withAnimation(Motion.settle) { flagsOpen.toggle() } } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         TIcon(Icons.alert, color: c.alert)
@@ -161,7 +161,7 @@ private struct ComfortSection: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(c.alertSoft, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressScale(scale: 0.98))
             .padding(.top, 20)
             .accessibilityValue(flagsOpen ? "Expanded" : "Collapsed")
         }
@@ -201,7 +201,7 @@ private struct LibrarySection: View {
                         }
                         .frame(minHeight: 52).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressRow())
                     .accessibilityLabel(i.title)
                     .accessibilityValue(i.checked ? "Packed" : "Not packed")
                     .accessibilityAddTraits(.isToggle)
@@ -264,7 +264,7 @@ struct SessionView: View {
     @State private var phaseLabel = "Breathe in"
     @State private var circle: CGFloat = 0.72
     @State private var started = false
-    @State private var unlockedTitle: String?
+    @Environment(\.scenePhase) private var scene
 
     var body: some View {
         if let session = CareContent.byId(id) { content(session) }
@@ -330,6 +330,9 @@ struct SessionView: View {
                 model.showToast(unlocked.first.map { "\($0.title) · added to your library" } ?? "Nice. Saved to your library")
             }
         }
+        .toolbar(.hidden, for: .navigationBar)
+        .modifier(KeepAwake(on: started && !paused && !done))
+        .onChange(of: scene) { _, p in if p == .background { paused = true } }
         .sensoryFeedback(.success, trigger: done)
         .sensoryFeedback(.selection, trigger: stepIndex)
     }

@@ -115,7 +115,7 @@ struct SOSSheet: View {
                     }
                     .padding(.top, 14).padding(.bottom, 6)
                 } else {
-                    T(model.auth.state.isSignedIn ? "No one has Rough-day signal switched on yet, so this opens your share sheet."
+                    T(model.cloud == .ready ? "No one has Rough-day signal switched on yet, so this opens your share sheet."
                                                   : "This opens your share sheet with the text ready. Connect a trusted person to send it in Tuulit.",
                       .bodySm, c.inkMuted).padding(.top, 8).padding(.bottom, 6)
                 }

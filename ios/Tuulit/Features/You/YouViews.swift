@@ -12,7 +12,7 @@ struct YouView: View {
         let snap = model.snapshot
         let name = model.name.isBlank ? "You" : model.name
         ScreenScroll(bottomPad: 40) {
-            AppBar(onBack: { model.pop() })
+            AppBar()
             HStack(spacing: 14) {
                 Avatar(name: name, size: 56)
                 VStack(alignment: .leading, spacing: 2) {
@@ -35,7 +35,7 @@ struct YouView: View {
                 ListRow("Notifications", icon: Icons.bell, chevron: true) { model.push(.youNotifications) }
                 ListRow("Appearance and accessibility", icon: Icons.eye, trailingText: s.themeMode == .LIGHT ? "Light" : s.themeMode == .DARK ? "Warm dark" : "System",
                         chevron: true) { model.push(.youAppearance) }
-                ListRow("Account and backup", icon: Icons.download, trailingText: model.auth.state.isSignedIn ? "Signed in" : "Not set up", chevron: true) { model.push(.youAccount) }
+                ListRow("Account and backup", icon: Icons.download, trailingText: model.cloud == .ready ? "Backed up" : model.auth.state.isSignedIn ? "Needs you" : "Optional", chevron: true) { model.push(.youAccount) }
                 ListRow("Help and about", icon: Icons.info, chevron: true, last: true) { model.push(.youHelp) }
             }
             .padding(.horizontal, 16)
@@ -56,7 +56,7 @@ struct CycleSettingsView: View {
 
     var body: some View {
         ScreenScroll(bottomPad: 40) {
-            AppBar("Cycle settings", onBack: { model.pop() })
+            AppBar("Cycle settings")
             T("Tuulit uses these until it has learned from your logs.", .bodySm, c.inkMuted).padding(.vertical, 8)
             Field(label: "Name", text: Binding(get: { name }, set: { name = $0.take(40) }), placeholder: "First name or nickname",
                   helper: "Only shown to you and people you connect with.")
@@ -88,7 +88,7 @@ struct BananaModeView: View {
     var body: some View {
         let s = model.settings
         ScreenScroll(bottomPad: 40) {
-            AppBar("Banana Mode", onBack: { model.pop() })
+            AppBar("Banana Mode")
             T("Your banana keeps you company in the mood you choose.", .bodySm, c.inkMuted).padding(.vertical, 8)
             ForEach(Array(BananaModePersona.allCases.enumerated()), id: \.element) { i, p in
                 ListRow(p.title, sub: p.tagline, last: i == BananaModePersona.allCases.count - 1, action: { model.settingsStore.setBananaMode(p) },
@@ -114,14 +114,25 @@ struct PrivacyView: View {
     var body: some View {
         let s = model.settings
         ScreenScroll(bottomPad: 40) {
-            AppBar("Privacy", onBack: { model.pop() })
-            Notice("Stored only on this phone", "Your logs live in an encrypted file on this device. Nothing leaves it unless you back up, use Ask or share with someone.",
+            AppBar("Privacy")
+            Notice("Stored only on this phone", "Your logs live in an encrypted file on this device. Nothing leaves it unless you create an account to back up, use Ask or share with someone.",
                    icon: Icons.shield).padding(.top, 8)
             SettingRow(title: "App lock", sub: s.appLockEnabled ? "PIN required when opening Tuulit" : "Off", isOn: s.appLockEnabled) { on in
                 if on { pinSheet = true } else { model.settingsStore.setPin(nil); model.showToast("App lock off") }
             }
             .padding(.top, 8)
+            if s.appLockEnabled, let bio = AppModel.biometricName {
+                SettingRow(title: "Open with \(bio)", sub: "Your PIN always works too", isOn: s.biometricUnlock) { on in
+                    model.settingsStore.setBiometricUnlock(on)
+                    if on { Task { if !(await model.unlockWithBiometrics()) { model.settingsStore.setBiometricUnlock(false) } } }
+                }
+            }
             SettingRow(title: "Discreet notifications", sub: "No cycle words on the lock screen", isOn: s.discreetNotifications) { model.settingsStore.setDiscreet($0) }
+            if model.aiAllowed {
+                SettingRow(title: "Send questions to the AI", sub: "Ask is answered by Google's Gemini. Off means nothing is sent.", isOn: true) { _ in
+                    model.settingsStore.setAiContext(false); model.settingsStore.setAiConsent(version: "")
+                }
+            }
             SettingRow(title: "Personal answers in Ask", sub: "Shares a summary (cycle length, phase, top symptoms). Never notes or dates.", isOn: s.aiContextOptIn) {
                 model.settingsStore.setAiContext($0)
             }
@@ -137,14 +148,11 @@ struct PrivacyView: View {
             Hairline()
             ListRow("Trusted people", sub: "Who can see what", icon: Icons.users, chevron: true) { model.push(.connect) }
             ListRow("Delete all data on this phone", sub: "Asks you to confirm first", chevron: true, last: true, titleColor: c.alert) { wipe = true }
-            TButton("Read the privacy policy", kind: .text) {
-                if let u = URL(string: Bundle.main.object(forInfoDictionaryKey: "TuulitPrivacyURL") as? String ?? "") { openURL(u) }
-            }
-            .padding(.top, 12)
+            LegalLinks().padding(.top, 12)
         }
         .sheet(isPresented: $pinSheet) { PinSetupSheet().presentationDetents([.large]) }
         .confirmationDialog("Delete all Tuulit data?", isPresented: $wipe, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { model.auth.signOut(); model.wipeThisDevice() }
+            Button("Delete", role: .destructive) { Task { _ = await model.signOut(erase: false); model.wipeThisDevice() } }
             Button("Keep my data", role: .cancel) {}
         } message: {
             Text("Every log, pain entry, setting and voice note on this phone will be erased. This can't be undone. A cloud backup, if you have one, is not affected; delete it in Account.")
@@ -198,7 +206,7 @@ struct NotificationsView: View {
     var body: some View {
         let s = model.settings
         ScreenScroll(bottomPad: 40) {
-            AppBar("Notifications", onBack: { model.pop() })
+            AppBar("Notifications")
             if !allowed {
                 Notice(title: "Notifications are off for Tuulit", message: "Allow them so reminders can reach you.") {
                     TButton("Allow notifications", kind: .text) {
@@ -263,7 +271,7 @@ struct AppearanceView: View {
     var body: some View {
         let s = model.settings
         ScreenScroll(bottomPad: 40) {
-            AppBar("Appearance", onBack: { model.pop() })
+            AppBar("Appearance")
             T("Theme", .subtitle).padding(.top, 8).padding(.bottom, 8)
             Segmented(options: ["System", "Light", "Warm dark"], selection: Binding(
                 get: { ThemeMode.allCases.firstIndex(of: s.themeMode) ?? 1 }, set: { model.settingsStore.setTheme(ThemeMode.allCases[$0]) }))
@@ -279,24 +287,27 @@ struct AccountView: View {
     @Environment(\.palette) private var c
     @State private var syncing = false
     @State private var deleteSheet = false
+    @State private var leaving = false
+    @State private var busy = false
 
     var body: some View {
         ScreenScroll(bottomPad: 40) {
-            AppBar("Account and backup", onBack: { model.pop() })
+            AppBar("Account and backup")
             switch model.auth.state {
             case .unavailable:
-                Notice("Accounts aren't available in this build", FirebaseService.notConfiguredMessage).padding(.top, 8)
+                Notice("Accounts aren't available", FirebaseService.notConfiguredMessage).padding(.top, 8)
             case .signedOut:
                 T("Back up your data", .display).padding(.top, 8)
-                T("An account lets you restore Tuulit on a new phone, use it on Android and iPhone, and use Ask and Connect. Tuulit works fully without one.",
+                T("An account lets you restore Tuulit on a new phone, keep several phones in step, and use Ask and Connect. Tuulit works fully without one.",
                   .bodySm, c.inkMuted).padding(.top, 8).padding(.bottom, 20)
                 TButton("Create an account", fullWidth: true) { model.push(.auth(.register)) }
                 TButton("Sign in", kind: .text, fullWidth: true) { model.push(.auth(.signIn)) }.padding(.top, 8)
             case let .signedIn(_, email, verified, _):
                 ListRow(email, sub: verified ? "Email confirmed" : "Email not confirmed yet", icon: Icons.mail)
                 VerifyEmailNotice().padding(.vertical, 8)
+                if model.cloud == .checking { Notice("Waiting for a connection", "Backup starts once Tuulit has checked your account.", icon: Icons.wifi).padding(.bottom, 8) }
                 if !model.sync.isOnline { Notice("You're offline", "Your logs are safe on this phone and back up when you reconnect.", icon: Icons.wifi).padding(.bottom, 8) }
-                ListRow("Back up now", sub: model.settings.lastSyncAt > 0 ? "Last backup \(Dates.day(Dates.epochDay(ofMillis: model.settings.lastSyncAt)))" : "Not backed up yet",
+                if model.cloud == .ready { ListRow("Back up now", sub: model.settings.lastSyncAt > 0 ? "Last backup \(Dates.day(Dates.epochDay(ofMillis: model.settings.lastSyncAt)))" : "Not backed up yet",
                         icon: Icons.refresh, action: {
                             syncing = true
                             Task {
@@ -308,17 +319,33 @@ struct AccountView: View {
                                 case .skipped: model.showToast("Nothing to back up")
                                 }
                             }
-                        }, trailing: { if syncing { ProgressView() } })
-                ListRow("Sign out", sub: "Your data stays on this phone", icon: Icons.user, action: { model.auth.signOut(); model.showToast("Signed out") })
+                        }, trailing: { if syncing { ProgressView() } }) }
+                ListRow("Sign out", sub: "Choose whether your logs stay on this phone", icon: Icons.user, action: { leaving = true }, trailing: { if busy { ProgressView() } })
                 ListRow("Delete account", sub: "Removes your account, cloud backup and connections", last: true, titleColor: c.alert) { deleteSheet = true }
-                T("Backups are stored in Firestore under your account only. Only you can read them. The same account works on Android.", .caption, c.inkFaint).padding(.top, 12)
+                T("Your backup is stored on servers in Europe under your account. Only you can read it.", .caption, c.inkFaint).padding(.top, 12)
             }
+        }
+        .confirmationDialog("Sign out of Tuulit?", isPresented: $leaving, titleVisibility: .visible) {
+            Button("Sign out and erase this phone", role: .destructive) { signOut(erase: true) }
+            Button("Sign out, keep my logs here") { signOut(erase: false) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(model.cloud == .ready ? "Your backup stays in your account either way." : "Your logs aren't backed up yet. Erasing them can't be undone.")
         }
         .sheet(isPresented: $deleteSheet) { DeleteAccountSheet().presentationDetents([.medium, .large]) }
     }
+
+    private func signOut(erase: Bool) {
+        busy = true
+        Task {
+            let problem = await model.signOut(erase: erase)
+            busy = false
+            model.showToast(problem ?? "Signed out")
+        }
+    }
 }
 
-private struct DeleteAccountSheet: View {
+struct DeleteAccountSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var c
     @Environment(\.dismiss) private var dismiss
@@ -349,20 +376,26 @@ private struct DeleteAccountSheet: View {
     }
 }
 
-/// Shown while the email address is unverified. Polls until verified.
+/// Shown while the email address is unverified. Tuulit checks again whenever it's reopened, so it
+/// doesn't poll in the background.
 struct VerifyEmailNotice: View {
     @Environment(AppModel.self) private var model
     @State private var sent = false
     @State private var msg: String?
+    @State private var checking = false
     var body: some View {
-        if case let .signedIn(uid, email, verified, _) = model.auth.state, !verified {
-            Notice(title: "Confirm your email", message: msg ?? "We sent a link to \(email). Confirming keeps your account recoverable.") {
+        if case let .signedIn(_, email, verified, _) = model.auth.state, !verified {
+            Notice(title: "Confirm your email", message: msg ?? "We sent a link to \(email). Backup, Ask and Connect start once it's confirmed.") {
+                TButton("I've confirmed it", kind: .text, loading: checking) {
+                    checking = true
+                    Task {
+                        await model.onAuthOrForeground(); checking = false
+                        if model.cloud == .needsEmail { msg = "Not confirmed yet. Open the link we sent to \(email), then try again." }
+                    }
+                }
                 TButton(sent ? "Sent" : "Send again", kind: .text, enabled: !sent) {
                     Task { let r = await model.auth.sendVerification(); sent = r == nil; msg = r }
                 }
-            }
-            .task(id: uid) {
-                while !Task.isCancelled { try? await Task.sleep(nanoseconds: 15_000_000_000); await model.auth.refresh() }
             }
         }
     }
@@ -375,7 +408,7 @@ struct HelpView: View {
     var body: some View {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         ScreenScroll(bottomPad: 40) {
-            AppBar("Help and about", onBack: { model.pop() })
+            AppBar("Help and about")
             Mascot(.warm, size: 72).padding(.top, 8)
             T("Tuulit \(version)", .headline).padding(.top, 10)
             T("A menstrual health and wellness companion. Predictions are estimates and can't be used as contraception. Tuulit gives general information, never a diagnosis.",
@@ -386,10 +419,43 @@ struct HelpView: View {
             GroupTitle("When to get help")
             T("If you have severe pain, very heavy bleeding, fever, fainting, or thoughts of harming yourself, contact a clinician or emergency services.",
               .bodySm, c.inkMuted).padding(.bottom, 12)
-            ListRow("Privacy policy", icon: Icons.shield, chevron: true) {
-                if let u = URL(string: Bundle.main.object(forInfoDictionaryKey: "TuulitPrivacyURL") as? String ?? "") { openURL(u) }
-            }
+            EmergencyCall().padding(.bottom, 12)
+            GroupTitle("Where our health information comes from")
+            T("General facts in Tuulit follow published guidance from these health organisations. Please check with a clinician before making medical decisions.",
+              .bodySm, c.inkMuted).padding(.bottom, 4)
+            SourceList().padding(.bottom, 16)
+            GroupTitle("Support and legal")
+            ListRow("Contact support", sub: "Questions, problems or feedback", icon: Icons.mail, chevron: true) { openURL(Links.support) }
+            ListRow("Privacy Policy", icon: Icons.shield, chevron: true) { openURL(Links.privacy) }
+            ListRow("Terms of Use", icon: Icons.book, chevron: true) { openURL(Links.terms) }
+            ListRow("Deleting your account and data", icon: Icons.trash, chevron: true) { openURL(Links.accountDeletion) }
             ListRow("Fonts", sub: "Fraunces and Plus Jakarta Sans, SIL Open Font License 1.1", icon: Icons.book, last: true)
+        }
+    }
+}
+
+/// The published guidance behind Tuulit's general health facts. Each row opens the source.
+struct SourceList: View {
+    @Environment(\.openURL) private var openURL
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(MedicalSource.all.enumerated()), id: \.element.id) { i, s in
+                ListRow(s.topic, sub: "\(s.title) · \(s.publisher)", chevron: true, last: i == MedicalSource.all.count - 1) { openURL(s.url) }
+            }
+        }
+    }
+}
+
+/// Calls the local emergency number where Tuulit knows it, and always links to crisis lines.
+struct EmergencyCall: View {
+    @Environment(\.openURL) private var openURL
+    var body: some View {
+        VStack(spacing: 8) {
+            if let n = EmergencyNumber.number(), let url = URL(string: "tel:\(n)") {
+                TButton("Call \(n)", kind: .danger, icon: Icons.phone, fullWidth: true) { openURL(url) }
+                    .accessibilityHint("Calls your local emergency number")
+            }
+            TButton("Find a crisis line", kind: .quiet, icon: Icons.phone, fullWidth: true) { openURL(Links.crisisLines) }
         }
     }
 }

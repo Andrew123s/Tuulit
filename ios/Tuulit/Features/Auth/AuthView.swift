@@ -18,17 +18,19 @@ struct AuthView: View {
     @State private var emailErr: String?
     @State private var pwErr: String?
     @State private var started = false
+    @State private var agreed = false
+    @State private var agreeErr = false
     @FocusState private var focus: Int?
 
     var body: some View {
         VStack(spacing: 0) {
-            AppBar(close: true, onBack: { close() })
+            if onDone == nil { AppBar() } else { HStack { IconBtn(Icons.close, "Close") { close() }; Spacer() }.padding(.top, 8) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Mascot(mode == .register ? .happy : .warm, size: 72).padding(.top, 4)
                     T(mode == .signIn ? "Welcome back" : mode == .register ? "Back up your data" : "Reset your password", .headline).padding(.top, 12)
-                    T(mode == .signIn ? "Sign in to restore your backup, use Ask and connect with your person. The same account works on Android."
-                      : mode == .register ? "An account lets you restore Tuulit on a new phone, use it on Android and iPhone, and use Ask and Connect. It's optional: Tuulit works fully without one."
+                    T(mode == .signIn ? "Sign in to restore your backup, use Ask and connect with your person."
+                      : mode == .register ? "An account lets you restore Tuulit on a new phone, keep several phones in step, and use Ask and Connect. It's optional: Tuulit works fully without one."
                       : "Enter your email and we'll send a link to choose a new password.", .bodySm, c.inkMuted).padding(.top, 8).padding(.bottom, 20)
                     if !model.firebase.isConfigured { Notice("Accounts aren't available yet", FirebaseService.notConfiguredMessage).padding(.bottom, 16) }
                     if mode == .register {
@@ -48,6 +50,12 @@ struct AuthView: View {
                               contentType: mode == .register ? .newPassword : .password, submitLabel: .go, onSubmit: submit)
                             .focused($focus, equals: 2)
                             .padding(.top, 14)
+                    }
+                    if mode == .register {
+                        ConsentCheck(isOn: $agreed, text: ConsentService.healthText, error: agreeErr).padding(.top, 18)
+                        if agreeErr { T("Please tick the box to create an account. You can also keep using Tuulit without one.", .caption, c.alert).padding(.top, 6) }
+                        T("By creating an account you confirm that you're 16 or older and accept the Terms of Use.", .caption, c.inkMuted).padding(.top, 10)
+                        LegalLinks()
                     }
                     if let error { Notice("That didn't work", error, kind: .medical).padding(.top, 12) }
                     if let info { Notice("Check your inbox", info).padding(.top, 12) }
@@ -77,7 +85,8 @@ struct AuthView: View {
         error = nil; info = nil
         emailErr = Validation.email(email)
         pwErr = mode == .register ? Validation.password(password) : mode == .signIn ? (password.isEmpty ? "Enter your password." : nil) : nil
-        guard emailErr == nil, pwErr == nil else { return }
+        agreeErr = mode == .register && !agreed
+        guard emailErr == nil, pwErr == nil, !agreeErr else { return }
         busy = true
         Task {
             let r: AuthFailure?
@@ -85,13 +94,20 @@ struct AuthView: View {
             case .signIn: r = await model.auth.signIn(email: email, password: password)
             case .register:
                 r = await model.auth.register(email: email, password: password, displayName: name)
-                if r == nil && !name.isBlank { model.settingsStore.setDisplayName(name) }
+                if r == nil {
+                    // Recorded on the account as soon as the email address is confirmed.
+                    if let uid = model.auth.currentUid { model.settingsStore.setConsentPendingUid(uid) }
+                    if !name.isBlank { model.settingsStore.setDisplayName(name) }
+                }
             case .forgot: r = await model.auth.sendPasswordReset(email: email)
             }
             busy = false
             if let r { error = r }
             else if mode == .forgot { info = "If an account exists for \(email), a reset link is on its way."; mode = .signIn }
-            else { close() }
+            else {
+                if mode == .register { model.showToast("Check your inbox to confirm your email") }
+                close()
+            }
         }
     }
 }

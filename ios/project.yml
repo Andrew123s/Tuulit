@@ -16,8 +16,8 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "5.10"
-    MARKETING_VERSION: "2.1.0"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: $(TUULIT_TEAM_ID)
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
@@ -50,7 +50,7 @@ targets:
     entitlements:
       path: Tuulit/Tuulit.entitlements
       properties:
-        aps-environment: development
+        aps-environment: $(TUULIT_APS_ENVIRONMENT)
         com.apple.developer.devicecheck.appattest-environment: production
         com.apple.security.application-groups: [group.app.tuulit]
     info:
@@ -65,14 +65,16 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIApplicationSupportsIndirectInputEvents: true
         UIAppFonts: [Fraunces.ttf, PlusJakartaSans.ttf]
-        UIBackgroundModes: [remote-notification]
         ITSAppUsesNonExemptEncryption: false
-        NSMicrophoneUsageDescription: Tuulit uses the microphone only when you choose to record or dictate a voice note.
-        NSSpeechRecognitionUsageDescription: Dictation turns what you say into the day's private note.
-        NSFaceIDUsageDescription: Not used. Tuulit's app lock uses your PIN.
+        NSMicrophoneUsageDescription: Tuulit uses the microphone only while you record or dictate a note for your private log.
+        NSSpeechRecognitionUsageDescription: Tuulit uses speech recognition only while you dictate, to turn your words into text in that day's private note.
+        NSFaceIDUsageDescription: Tuulit uses Face ID to open your app lock when you switch it on.
         TuulitAPIBaseURL: $(TUULIT_API_BASE_URL)
-        TuulitPrivacyURL: $(TUULIT_PRIVACY_URL)
+        TuulitSiteURL: $(TUULIT_SITE_URL)
         FirebaseAppDelegateProxyEnabled: false
+        # No push token is created until someone signs in and agrees to the backup.
+        FirebaseMessagingAutoInitEnabled: false
+        FIREBASE_ANALYTICS_COLLECTION_ENABLED: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.tuulit
@@ -80,6 +82,11 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         OTHER_LDFLAGS: [-ObjC]
+      configs:
+        Debug:
+          TUULIT_APS_ENVIRONMENT: development
+        Release:
+          TUULIT_APS_ENVIRONMENT: production
 
   TuulitNotificationService:
     type: app-extension

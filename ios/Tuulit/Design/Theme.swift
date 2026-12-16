@@ -84,7 +84,10 @@ enum TStyle: CaseIterable {
     }
 
     var tracking: CGFloat { spec.tracking }
-    var lineSpacing: CGFloat { max(0, spec.line - spec.size) }
+
+    /// Extra leading that brings the font's own line height up to the design's, at any text size.
+    /// (SwiftUI adds `lineSpacing` on top of the natural line height.)
+    func lineSpacing(for font: UIFont) -> CGFloat { max(0, spec.line * font.pointSize / spec.size - font.lineHeight) }
 
     private static func tag(_ s: String) -> NSNumber {
         NSNumber(value: s.unicodeScalars.reduce(UInt32(0)) { ($0 << 8) | $1.value })
@@ -138,10 +141,11 @@ private struct TStyleModifier: ViewModifier {
     @Environment(\.palette) private var c
 
     func body(content: Content) -> some View {
-        content
-            .font(Font(style.uiFont(dts.category) as CTFont))
+        let font = style.uiFont(dts.category)
+        return content
+            .font(Font(font as CTFont))
             .tracking(style.tracking)
-            .lineSpacing(style.lineSpacing)
+            .lineSpacing(style.lineSpacing(for: font))
             .foregroundStyle(color ?? c.ink)
     }
 }

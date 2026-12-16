@@ -60,6 +60,7 @@ struct GameView: View {
         }
         .padding(.horizontal, 20).padding(.bottom, 12)
         .background(c.cream.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
         .onAppear { best = model.carePlay.bestScore(id) }
         .sheet(isPresented: Binding(get: { result != nil }, set: { if !$0 && result != nil { model.pop() } })) {
             if let r = result {
@@ -126,6 +127,7 @@ private struct BananaCatch: View {
     let onScore: ScoreFn
     let onEnd: EndFn
     @Environment(\.palette) private var c
+    @Environment(\.scenePhase) private var scene
     @State private var game = BananaCatchModel()
     @State private var ended = false
 
@@ -170,7 +172,9 @@ private struct BananaCatch: View {
             }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: game.lostLife)
-        .task {
+        // Runs only while the game is on screen and Tuulit is in front.
+        .task(id: scene) {
+            guard scene == .active else { return }
             var last = Date()
             while !Task.isCancelled && game.lives > 0 {
                 try? await Task.sleep(nanoseconds: 16_000_000)
@@ -178,7 +182,7 @@ private struct BananaCatch: View {
                 game.step(now.timeIntervalSince(last), onScore: onScore)
                 last = now
             }
-            if game.lives <= 0 && !ended {
+            if !Task.isCancelled && game.lives <= 0 && !ended {
                 ended = true
                 onEnd(game.score, "You caught \(game.caught) \(game.caught == 1 ? "banana" : "bananas"). That's a nice two minutes off.")
             }
@@ -218,7 +222,7 @@ private struct MoodMatch: View {
                         .rotation3DEffect(.degrees(isUp || isMatched ? 0 : 180), axis: (x: 0, y: 1, z: 0))
                         .animation(.easeOut(duration: 0.2), value: isUp || isMatched)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressScale())
                     .disabled(isUp || isMatched || up.count >= 2)
                     .accessibilityLabel(isUp || isMatched ? "Card \(deck[i] + 1)" : "Face-down card")
                 }
@@ -265,7 +269,7 @@ private struct MemoryFlip: View {
                     Button { tap(i) } label: {
                         RoundedRectangle(cornerRadius: 16, style: .continuous).fill(lit == i ? c.banana : c.fertileSoft).aspectRatio(1, contentMode: .fit)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressScale())
                     .disabled(showing || over)
                     .accessibilityLabel("Tile \(i + 1)")
                 }
@@ -288,12 +292,14 @@ private struct MemoryFlip: View {
     }
 
     private func tap(_ i: Int) {
+        guard !showing, !over, input < sequence.count else { return }
         lit = i
         Task { try? await Task.sleep(nanoseconds: 200_000_000); if !showing { lit = -1 } }
         if sequence[input] == i {
             input += 1
             if input == sequence.count {
                 onScore(sequence.count * 10); message = "Yes. One more this time."
+                showing = true
                 sequence.append(Int.random(in: 0..<9))
             }
         } else {
@@ -328,6 +334,7 @@ private struct BrainBreak: View {
     let onScore: ScoreFn
     let onEnd: EndFn
     @Environment(\.palette) private var c
+    @Environment(\.scenePhase) private var scene
     @State private var level = 0
     @State private var q = SumQuestion.make(level: 0)
     @State private var score = 0
@@ -354,7 +361,7 @@ private struct BrainBreak: View {
         }
         .sensoryFeedback(.success, trigger: right)
         .task {
-            while seconds > 0 && !Task.isCancelled { try? await Task.sleep(nanoseconds: 1_000_000_000); if !Task.isCancelled { seconds -= 1 } }
+            while seconds > 0 && !Task.isCancelled { try? await Task.sleep(nanoseconds: 1_000_000_000); if !Task.isCancelled && scene == .active { seconds -= 1 } }
             if !Task.isCancelled { onEnd(score, "\(right) right out of \(asked - 1). Your brain had a little workout.") }
         }
     }
@@ -459,6 +466,7 @@ private struct CalmTap: View {
     @State private var feedback = "Tap as the circle reaches the ring. There's no rush."
     @State private var tappedBreath = -1
 
+    @Environment(\.scenePhase) private var scene
     private static let breath = 4.4 // 4 s growth + 0.4 s pause, as on Android
     private func grow(at d: Date) -> Double {
         let t = d.timeIntervalSince(start).truncatingRemainder(dividingBy: CalmTap.breath)
@@ -468,7 +476,7 @@ private struct CalmTap: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer()
-            TimelineView(.animation) { tl in
+            TimelineView(.animation(minimumInterval: 1 / 60, paused: scene != .active || taps >= 10)) { tl in
                 let g = grow(at: tl.date)
                 ZStack {
                     Circle().stroke(c.ink, lineWidth: 2).frame(width: 260, height: 260)
@@ -531,7 +539,7 @@ private struct FocusGame: View {
                         }
                         .aspectRatio(1.2, contentMode: .fit)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressScale())
                     .accessibilityLabel(v == 99 ? "Banana" : v >= 0 ? "Shape" : "Empty")
                 }
             }
@@ -589,7 +597,7 @@ private struct StressSmash: View {
                         .scaleEffect(hit == i ? 0.9 : 1)
                         .animation(.spring(response: 0.2, dampingFraction: 0.5), value: hit)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressScale())
                     .disabled(isCrushed)
                     .accessibilityLabel(isCrushed ? "Crushed" : "Tile")
                 }

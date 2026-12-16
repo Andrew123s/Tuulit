@@ -153,7 +153,7 @@ struct HistoryView: View {
     var body: some View {
         let cycles = model.snapshot.cycles.sorted { $0.startEpochDay > $1.startEpochDay }
         ScreenScroll(bottomPad: 40) {
-            AppBar("Period history", onBack: { model.pop() })
+            AppBar("Period history")
             T("Tap a period to fix its dates or remove it. Predictions update straight away.", .bodySm, c.inkMuted).padding(.vertical, 8)
             if cycles.isEmpty { EmptyState(title: "No periods logged", message: "Use the Log button to record your period.") }
             ForEach(Array(cycles.enumerated()), id: \.element.id) { i, cyc in

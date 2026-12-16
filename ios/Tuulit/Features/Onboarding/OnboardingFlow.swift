@@ -12,22 +12,35 @@ struct OnboardingFlow: View {
     @State private var periodLen = 5
     @State private var regularity = CycleRegularity.REGULAR
     @State private var signIn = false
+    @State private var forward = true
+    @Environment(\.tuulitReducedMotion) private var reduced
 
     var body: some View {
-        Group {
+        ZStack {
             switch step {
-            case 0: welcome
-            case 1: LastPeriodStep(selected: $lastStart, onBack: { step = 0 }, onNext: { step = 2 }, onSkip: { lastStart = nil; step = 2 })
-            case 2: CycleBasicsStep(cycleLen: $cycleLen, periodLen: $periodLen, regularity: $regularity, onBack: { step = 1 }, onNext: { step = 3 })
-            default: PrivacyStep(lastStart: lastStart, cycleLen: cycleLen, periodLen: periodLen, regularity: regularity, onBack: { step = 2 })
+            case 0: welcome.transition(page)
+            case 1: LastPeriodStep(selected: $lastStart, onBack: { go(0) }, onNext: { go(2) }, onSkip: { lastStart = nil; go(2) }).transition(page)
+            case 2: CycleBasicsStep(cycleLen: $cycleLen, periodLen: $periodLen, regularity: $regularity, onBack: { go(1) }, onNext: { go(3) }).transition(page)
+            default: PrivacyStep(lastStart: lastStart, cycleLen: cycleLen, periodLen: periodLen, regularity: regularity, onBack: { go(2) }).transition(page)
             }
         }
         .padding(.horizontal, 20).padding(.bottom, 16)
         .background(c.cream.ignoresSafeArea())
-        .animation(.easeOut(duration: 0.2), value: step)
+        .onChange(of: model.cloud) { _, s in if s != .off { signIn = false } }
         .fullScreenCover(isPresented: $signIn) {
-            AuthView(startMode: .signIn, onDone: { signIn = false }).environment(\.palette, c)
+            AuthView(startMode: .signIn, onDone: { signIn = false }).environment(\.palette, c).environment(\.tuulitReducedMotion, reduced)
         }
+    }
+
+    private func go(_ to: Int) {
+        forward = to > step
+        withAnimation(Motion.gentle(reduced)) { step = to }
+    }
+
+    /// Steps move forward to the left and come back from the left.
+    private var page: AnyTransition {
+        reduced ? .opacity : .asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                                         removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity))
     }
 
     private var welcome: some View {
@@ -41,8 +54,9 @@ struct OnboardingFlow: View {
             .accessibilityHidden(true)
             T("Your cycle, understood. Your hard days, handled.", .display).accessibilityAddTraits(.isHeader)
             T("Tracking, comfort and honest answers, kept private on your phone.", .body, c.inkMuted).padding(.top, 12).padding(.bottom, 28)
-            TButton("Get started", fullWidth: true) { step = 1 }.accessibilityIdentifier("onboarding.start")
+            TButton("Get started", fullWidth: true) { go(1) }.accessibilityIdentifier("onboarding.start")
             TButton("I already have an account", kind: .text, fullWidth: true) { signIn = true }.padding(.top, 8)
+            T("You can use Tuulit without an account.", .caption, c.inkFaint).frame(maxWidth: .infinity)
         }
     }
 }
@@ -141,7 +155,8 @@ private struct PrivacyStep: View {
     let onBack: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var c
-    @State private var reminders = true
+    /// Off until the person asks for them; iOS permission is requested at that moment.
+    @State private var reminders = false
     @State private var discreet = true
     @State private var aiContext = false
     @State private var showPin = false
@@ -161,7 +176,9 @@ private struct PrivacyStep: View {
                     }
                     SettingRow(title: "Discreet notifications", sub: "No cycle words on the lock screen", isOn: discreet) { discreet = $0 }
                     SettingRow(title: "Personal answers in Ask", sub: "Lets Ask use a summary of your cycle data", isOn: aiContext) { aiContext = $0 }
+                    T("Ask is answered by an AI service and only works after you allow it. Nothing is sent before that.", .caption, c.inkFaint).padding(.vertical, 8)
                     ListRow("App lock", sub: model.settings.appLockEnabled ? "PIN set" : "Set a PIN now or later", icon: Icons.lock, chevron: true, last: true) { showPin = true }
+                    LegalLinks()
                 }
             }
             TButton("Start using Tuulit", kind: .banana, loading: saving, fullWidth: true) {

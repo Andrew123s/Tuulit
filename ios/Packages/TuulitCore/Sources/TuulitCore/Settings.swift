@@ -44,6 +44,17 @@ public struct UserSettings: Codable, Equatable, Sendable {
     public var lastSyncAt: Int64 = 0
     public var suggestionDismissedOn = -1
     public var accountPromptDismissed = false
+    /// Firebase uid that owns the data on this phone. Empty until an account is used here.
+    public var sessionUid = ""
+    /// Health-data consent given on this phone ("version"), and whether it reached the account record.
+    public var healthConsentVersion = ""
+    public var healthConsentRecorded = false
+    /// Uid that ticked the consent box at sign-up, kept until that account is confirmed.
+    public var consentPendingUid = ""
+    /// Permission to send questions to the AI provider that answers Ask ("version"; empty = not given).
+    public var aiConsentVersion = ""
+    /// Face ID or Touch ID can open the app lock instead of the PIN.
+    public var biometricUnlock = false
     /// When the synced subset last changed on this device (for settings sync, last-write-wins).
     public var syncedSettingsUpdatedAt: Int64 = 0
 
@@ -78,6 +89,9 @@ public struct UserSettings: Codable, Equatable, Sendable {
         lastSyncAt = v(.lastSyncAt, lastSyncAt); suggestionDismissedOn = v(.suggestionDismissedOn, suggestionDismissedOn)
         accountPromptDismissed = v(.accountPromptDismissed, accountPromptDismissed)
         syncedSettingsUpdatedAt = v(.syncedSettingsUpdatedAt, syncedSettingsUpdatedAt)
+        sessionUid = v(.sessionUid, sessionUid); healthConsentVersion = v(.healthConsentVersion, healthConsentVersion)
+        healthConsentRecorded = v(.healthConsentRecorded, healthConsentRecorded); consentPendingUid = v(.consentPendingUid, consentPendingUid)
+        aiConsentVersion = v(.aiConsentVersion, aiConsentVersion); biometricUnlock = v(.biometricUnlock, biometricUnlock)
     }
 
     // MARK: cross-device settings (users/{uid}.settings)
@@ -177,6 +191,13 @@ public extension SettingsStore {
     func setCycleDefaults(_ cycle: Int, _ period: Int, _ regularity: CycleRegularity) {
         synced { $0.cycleLength = cycle.clamped(15, 60); $0.periodLength = period.clamped(1, 14); $0.regularity = regularity }
     }
+    /// A returning account with data in its backup skips onboarding.
+    func markOnboarded() { update { $0.onboardingCompleted = true } }
+    func setSessionUid(_ uid: String) { update { $0.sessionUid = uid } }
+    func setHealthConsent(version: String, recorded: Bool) { update { $0.healthConsentVersion = version; $0.healthConsentRecorded = recorded; $0.consentPendingUid = "" } }
+    func setConsentPendingUid(_ uid: String) { update { $0.consentPendingUid = uid } }
+    func setAiConsent(version: String) { update { $0.aiConsentVersion = version } }
+    func setBiometricUnlock(_ on: Bool) { update { $0.biometricUnlock = on } }
     func setDisplayName(_ name: String) { synced { $0.displayName = name.trimmed.take(40) } }
     func setTheme(_ m: ThemeMode) { update { $0.themeMode = m } }
     func setReducedMotion(_ on: Bool) { update { $0.reducedMotion = on } }
@@ -187,7 +208,10 @@ public extension SettingsStore {
     func setNotifyCheckIn(_ on: Bool, minuteOfDay: Int) { update { $0.notifyCheckIn = on; $0.checkInMinuteOfDay = minuteOfDay.clamped(0, 1439) } }
     func setDiscreet(_ on: Bool) { update { $0.discreetNotifications = on } }
     func setQuietHours(_ start: Int, _ end: Int) { update { $0.quietStartMinute = start.clamped(0, 1439); $0.quietEndMinute = end.clamped(0, 1439) } }
-    func setPin(_ pin: String?) { update { $0.pinHash = (pin?.isEmpty ?? true) ? "" : PinHasher.hash(pin!) } }
+    func setPin(_ pin: String?) {
+        let hash = pin.map { $0.isEmpty ? "" : PinHasher.hash($0) } ?? ""
+        update { $0.pinHash = hash; if hash.isEmpty { $0.biometricUnlock = false } }
+    }
     func verifyPin(_ pin: String) -> Bool { let h = current.pinHash; return !h.isEmpty && PinHasher.verify(pin, h) }
     func addCustomMood(_ m: String) { synced { s in let v = m.trimmed.take(24); if !v.isEmpty && !s.customMoods.contains(v) { s.customMoods.append(v) } } }
     func addCustomSymptom(_ x: String) { synced { s in let v = x.trimmed.take(24); if !v.isEmpty && !s.customSymptoms.contains(v) { s.customSymptoms.append(v) } } }

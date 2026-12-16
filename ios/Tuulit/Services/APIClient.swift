@@ -7,7 +7,7 @@ enum APIError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .notConfigured: return "Tuulit's server isn't set up in this build yet (TUULIT_API_BASE_URL is missing)."
+        case .notConfigured: return "This isn't available right now. Everything you log still works on this phone."
         case .notSignedIn: return "Sign in to use this."
         case .offline: return "You're offline. Your logs are safe on this phone."
         case .rateLimited: return "That's a lot of questions in a short time. Try again in a little while."
@@ -57,7 +57,7 @@ final class APIClient {
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         switch code {
         case 200..<300: return json
-        case 401, 403: throw APIError.notSignedIn
+        case 401: throw APIError.notSignedIn
         case 429: throw APIError.rateLimited
         default:
             let msg = (json["error"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Something went wrong on our side (\(code)). Please try again."

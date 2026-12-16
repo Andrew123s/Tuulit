@@ -3,20 +3,49 @@ import UIKit
 import UniformTypeIdentifiers
 import TuulitCore
 
-/// Explains why Ask can't run yet (no server URL, no Firebase, not signed in). Empty when ready.
+/// Explains what Ask still needs: an account, a confirmed email, a connection, or permission to send
+/// questions to the AI. Empty when ready.
 struct AskGate: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var c
+    @Environment(\.openURL) private var openURL
+
     var body: some View {
-        if !model.api.isConfigured {
-            Notice("Ask isn't connected yet", "This build has no Tuulit server address (TUULIT_API_BASE_URL). See docs/IOS_FIREBASE_SETUP.md.").padding(.top, 14)
-        } else if model.auth.state == .unavailable {
-            Notice("Ask needs an account", FirebaseService.notConfiguredMessage).padding(.top, 14)
-        } else if model.auth.state == .signedOut {
-            Notice(title: "Sign in to use Ask", message: "Questions go to Tuulit's server with your account so they can't be abused. Your conversations stay on this phone.") {
-                TButton("Sign in or create an account", kind: .text) { model.push(.auth(.signIn)) }
+        if model.isDemo || model.canAsk {
+            EmptyView()
+        } else if !model.api.isConfigured || model.auth.state == .unavailable {
+            Notice("Ask isn't available right now", "Everything else in Tuulit still works. Please try again later.").padding(.top, 14)
+        } else {
+            switch model.cloud {
+            case .off:
+                Notice(title: "Sign in to use Ask", message: "Ask needs an account so the service can't be abused. Your conversations stay on this phone.") {
+                    TButton("Sign in or create an account", kind: .text) { model.push(.auth(.signIn)) }
+                }
+                .padding(.top, 14)
+            case .needsEmail: VerifyEmailNotice().padding(.top, 14)
+            case .checking: Notice("You're offline", "Ask needs a connection. Your logs are safe on this phone.", icon: Icons.wifi).padding(.top, 14)
+            default: permission
             }
-            .padding(.top, 14)
         }
+    }
+
+    /// Asked once, in plain words, before the first question is sent.
+    private var permission: some View {
+        Panel(padding: 18) {
+            T("Ask uses an AI service", .title)
+            T("Answers are written by Google's Gemini. When you send a question, Tuulit's server passes Google:", .bodySm, c.inkMuted).padding(.top, 6)
+            VStack(alignment: .leading, spacing: 4) {
+                T("•  your question and up to 12 recent messages in that chat", .bodySm)
+                T("•  your language", .bodySm)
+                T("•  a short cycle summary, only if you turn on Personal answers", .bodySm)
+            }
+            .padding(.vertical, 8)
+            T("Your name, email and notes aren't added. AI can be wrong, so check anything important with a clinician.", .bodySm, c.inkMuted)
+            TButton("Allow and continue", fullWidth: true) { model.settingsStore.setAiConsent(version: ConsentService.aiVersion) }.padding(.top, 14)
+            TButton("How Tuulit handles this", kind: .text) { openURL(Links.privacy) }
+            T("You can turn this off in You → Privacy.", .caption, c.inkFaint)
+        }
+        .padding(.top, 14)
     }
 }
 
@@ -137,7 +166,7 @@ final class AskModel {
 
     func send(_ text: String, _ model: AppModel) {
         let q = text.trimmed
-        guard !q.isEmpty, !sending else { return }
+        guard !q.isEmpty, !sending, model.canAsk else { return }
         sending = true; error = nil
         lastUrgency = MedicalSafetyGuard.assess(q).level
         let snap = model.snapshot
@@ -173,13 +202,13 @@ struct AskChatView: View {
         let vm = ask ?? AskModel(tool: tool)
         let title = tool == .explain ? "Explain my body" : tool == .myth ? "Myth or fact?" : "Ask"
         VStack(spacing: 0) {
-            AppBar(title: title, onBack: { model.pop() }) {
+            AppBar(title: title) {
                 if !vm.messages.isEmpty { IconBtn(Icons.trash, "Clear conversation") { vm.clear(model) } }
             }
-            AskGate()
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 12) {
+                        AskGate()
                         if vm.messages.isEmpty {
                             EmptyState(title: tool == .explain ? "What would you like explained?" : tool == .myth ? "What did you hear?" : "Ask anything about your cycle",
                                        message: tool == .myth ? "e.g. \"Every normal cycle is 28 days\"" : tool == .explain ? "e.g. \"Why do periods hurt?\"" : "Answers are general information, never a diagnosis.",
@@ -188,7 +217,7 @@ struct AskChatView: View {
                         ForEach(vm.messages) { m in
                             Bubble(message: m)
                             if m.role == "user", m.urgency == UrgencyLevel.URGENT.rawValue || m.urgency == UrgencyLevel.EMERGENCY.rawValue {
-                                SafetyBlock(level: UrgencyLevel(rawValue: m.urgency) ?? .URGENT)
+                                SafetyBlock(text: m.text)
                             }
                         }
                         if vm.sending { Bubble(message: AiMessageRow(conversationId: "", role: "assistant", text: "…", createdAt: 0)) }
@@ -196,8 +225,8 @@ struct AskChatView: View {
                     }
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .onChange(of: vm.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
-                .onChange(of: vm.sending) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
+                .onChange(of: vm.messages.count) { _, _ in withAnimation(Motion.settle) { proxy.scrollTo("bottom") } }
+                .onChange(of: vm.sending) { _, _ in withAnimation(Motion.settle) { proxy.scrollTo("bottom") } }
             }
             if let e = vm.error { T(e, .caption, c.alert).padding(.bottom, 6) }
             if vm.messages.isEmpty && tool == .explain {
@@ -207,17 +236,23 @@ struct AskChatView: View {
                 .padding(.bottom, 10)
             }
             Composer(text: $draft, placeholder: tool == .myth ? "e.g. Every normal cycle is 28 days" : tool == .explain ? "What would you like explained?" : "Ask about your body",
-                     enabled: !vm.sending) { vm.send(draft, model); draft = "" }
+                     enabled: !vm.sending && model.canAsk) { if model.canAsk { vm.send(draft, model); draft = "" } }
             T("General information · not a diagnosis", .caption, c.inkFaint).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 20)
         .background(c.cream.ignoresSafeArea())
         .onAppear {
             if ask == nil { let m = AskModel(tool: tool); m.load(model); ask = m }
-            if !sentTopic, let t = topic, !t.isBlank, let a = ask {
-                sentTopic = true
-                a.send(AskChatView.explainTopics[t] ?? t, model)
-            }
+            sendTopic()
+        }
+        .onChange(of: model.canAsk) { _, _ in sendTopic() }
+    }
+
+    /// The question the person tapped on the Ask screen. It waits until Ask is allowed to send.
+    private func sendTopic() {
+        if model.canAsk, !sentTopic, let t = topic, !t.isBlank, let a = ask {
+            sentTopic = true
+            a.send(AskChatView.explainTopics[t] ?? t, model)
         }
     }
 }
@@ -225,6 +260,23 @@ struct AskChatView: View {
 private struct Bubble: View {
     let message: AiMessageRow
     @Environment(\.palette) private var c
+    @Environment(\.openURL) private var openURL
+    @State private var sources = false
+
+    private func footLink(_ t: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { T(t, .caption, c.toffee).underline().frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(PressScale())
+    }
+
+    /// Opens an email with the answer filled in, for the person to check and send themselves.
+    private func report() {
+        var u = URLComponents()
+        u.scheme = "mailto"; u.path = Links.supportEmail
+        u.queryItems = [URLQueryItem(name: "subject", value: "Report an Ask answer"),
+                        URLQueryItem(name: "body", value: "What was wrong with this answer?\n\n\n---\n\(message.text)")]
+        guard let url = u.url else { return }
+        openURL(url) { ok in if !ok { openURL(Links.support) } }
+    }
+
     var body: some View {
         let mine = message.role == "user"
         let typing = !mine && message.text == "…"
@@ -241,6 +293,10 @@ private struct Bubble: View {
                     }
                     if !mine && !message.failed {
                         T(message.usedContext ? "Used a summary of your cycle · not a diagnosis" : "General information · not a diagnosis", .caption, c.inkFaint).padding(.top, 8)
+                        HStack(spacing: 16) {
+                            footLink("Sources") { sources = true }
+                            footLink("Report answer") { report() }
+                        }
                     }
                 }
             }
@@ -248,11 +304,23 @@ private struct Bubble: View {
             .background(mine ? c.peach : message.failed ? c.alertSoft : c.oat,
                         in: UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: mine ? 22 : 6, bottomTrailingRadius: mine ? 6 : 22, topTrailingRadius: 22))
             .frame(maxWidth: 290, alignment: mine ? .trailing : .leading)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: mine || typing ? .ignore : .contain)
             .accessibilityLabel(typing ? "Tuulit is thinking" : (mine ? "You: " : "Tuulit: ") + message.text)
             if !mine { Spacer(minLength: 20) }
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+        .sheet(isPresented: $sources) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    T("Check it for yourself", .headline).padding(.top, 24)
+                    T("Ask writes general answers and can be wrong. These organisations publish reliable guidance on periods and cycles.", .bodySm, c.inkMuted).padding(.vertical, 8)
+                    SourceList()
+                }
+                .padding(.horizontal, 20).padding(.bottom, 24)
+            }
+            .environment(\.palette, c)
+            .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(c.cream)
+        }
     }
 }
 
@@ -273,21 +341,14 @@ private struct TypingDots: View {
 }
 
 private struct SafetyBlock: View {
-    let level: UrgencyLevel
+    let text: String
     @Environment(AppModel.self) private var model
     var body: some View {
-        let a = MedicalSafetyGuard.assess(level == .EMERGENCY ? "chest pain" : "fever")
+        let a = MedicalSafetyGuard.assess(text)
         VStack(spacing: 10) {
             Notice(a.headline, a.message, kind: .medical)
-            HStack(spacing: 10) {
-                if level == .EMERGENCY {
-                    TButton("Call emergency", kind: .danger, icon: Icons.phone, fullWidth: true) {
-                        // Opens the dialler without a number so the person dials their local emergency service.
-                        if let url = URL(string: "tel://") { UIApplication.shared.open(url) }
-                    }
-                }
-                TButton("Tell my person", kind: .quiet, icon: Icons.sos, fullWidth: true) { model.sheet = .sos }
-            }
+            if a.level == .EMERGENCY { EmergencyCall() }
+            TButton("Tell my person", kind: .quiet, icon: Icons.sos, fullWidth: true) { model.sheet = .sos }
         }
     }
 }
@@ -317,7 +378,7 @@ struct AppointmentPrepView: View {
         let questions = ask.messages.last { $0.role == "assistant" && !$0.failed }?.text
         let rows = summary
         ScreenScroll(bottomPad: 40) {
-            AppBar("Appointment prep", onBack: { model.pop() })
+            AppBar("Appointment prep")
             T("For your appointment", .display).padding(.top, 10)
             T("Built from your own logs on this phone.", .bodySm, c.inkMuted).padding(.top, 6).padding(.bottom, 10)
             ForEach(Array(rows.enumerated()), id: \.offset) { idx, r in ListRow(r.1, sub: r.0, last: idx == rows.count - 1) }
@@ -327,9 +388,9 @@ struct AppointmentPrepView: View {
                 TButton("Start again", kind: .text) { ask.clear(model) }
             } else {
                 Field(label: "Main concern (optional)", text: Binding(get: { concern }, set: { concern = $0.take(200) }), placeholder: "e.g. painful periods")
-                T("Suggesting questions sends this summary (not your notes) to Tuulit's server.", .caption, c.inkFaint).padding(.top, 6)
+                T("Suggesting questions sends this summary and your concern (not your notes) to the AI service.", .caption, c.inkFaint).padding(.top, 6)
                 AskGate()
-                TButton("Suggest questions", kind: .quiet, icon: Icons.spark, loading: ask.sending) {
+                TButton("Suggest questions", kind: .quiet, icon: Icons.spark, loading: ask.sending, enabled: model.canAsk) {
                     ask.send("Concern: \(concern.isBlank ? "general check-up" : concern). Summary: " + rows.map { "\($0.0): \($0.1)" }.joined(separator: "; "), model)
                 }
                 .padding(.top, 10)

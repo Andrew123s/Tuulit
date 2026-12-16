@@ -91,6 +91,49 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(ReminderPlanner.plan(settings: s, prediction: p, loggedDays: [], today: today, nowMinute: 0).isEmpty)
     }
 
+    func testNothingLeavesThePhoneWithoutAnAccountAndConsent() async {
+        let m = AppModel(uiTest: true)
+        XCTAssertEqual(m.cloud, .off)
+        XCTAssertFalse(m.canAsk)
+        m.settingsStore.setAiConsent(version: ConsentService.aiVersion)
+        XCTAssertFalse(m.canAsk, "AI permission alone isn't enough without an account")
+        let r = await m.sync.sync(fullPull: true)
+        XCTAssertEqual(r, .skipped)
+        XCTAssertFalse(UserSettings().notifyPeriod && UserSettings().aiContextOptIn)
+    }
+
+    func testTappingTheSelectedTabGoesBackThenToTheTop() {
+        let m = AppModel(uiTest: true)
+        m.push(.insights)
+        m.select(.today)
+        XCTAssertEqual(m.paths[.today], [])
+        let before = m.scrollToTop
+        m.select(.today)
+        XCTAssertEqual(m.scrollToTop, before + 1)
+        m.select(.care)
+        XCTAssertEqual(m.tab, .care)
+        XCTAssertEqual(m.scrollToTop, before + 1)
+    }
+
+    func testMotionMaths() {
+        XCTAssertEqual(Motion.rubberBand(0, dimension: 300), 0)
+        XCTAssertLessThan(Motion.rubberBand(100, dimension: 300), 100, "past an edge the content moves less than the finger")
+        XCTAssertLessThan(Motion.rubberBand(5000, dimension: 300), 300, "and never runs away")
+        XCTAssertEqual(Motion.banded(50, in: 0...100, dimension: 100), 50)
+        XCTAssertEqual(Motion.nearestStop(149, width: 100, count: 3), 1)
+        XCTAssertEqual(Motion.nearestStop(900, width: 100, count: 3), 2)
+        XCTAssertEqual(Motion.nearestStop(-40, width: 100, count: 3), 0)
+    }
+
+    func testLinksAndEmergencyNumbers() {
+        for u in [Links.privacy, Links.terms, Links.support, Links.accountDeletion, Links.crisisLines] + MedicalSource.all.map(\.url) {
+            XCTAssertEqual(u.scheme, "https", u.absoluteString)
+        }
+        XCTAssertEqual(EmergencyNumber.number(region: "DE"), "112")
+        XCTAssertEqual(EmergencyNumber.number(region: "US"), "911")
+        XCTAssertNil(EmergencyNumber.number(region: "ZZ"), "never guess")
+    }
+
     func testDesignTokensMatchAndroid() {
         // Spot-check the palette against Android Theme.kt values.
         XCTAssertEqual(UIColor(Palette.light.period).hex, 0xE2725B)

@@ -33,6 +33,8 @@ jobs:
       - name: TuulitCore tests (macOS)
         working-directory: ios/Packages/TuulitCore
         run: swift test
+      - name: App Store preflight (links, permissions, placeholders)
+        run: python3 ios/tools/preflight.py --ci
       - name: Generate project
         working-directory: ios
         run: |
@@ -56,6 +58,7 @@ jobs:
               return m[-1] if m else None
           small, large, std = pick(lambda n: "SE" in n), pick(lambda n: n.endswith("Pro Max")), pick(lambda n: n.split()[-1].isdigit())
           print("std=" + (std or large)["udid"])
+          print("large=" + large["udid"] if large else "large=")
           print("all=" + " ".join("-destination id=" + d["udid"] for d in dict.fromkeys(x["udid"] for x in [small, std, large] if x) and [x for x in [small, std, large] if x]))
           print("names=" + ", ".join(x["name"] for x in [small, std, large] if x))
           PY
@@ -64,23 +67,54 @@ jobs:
         timeout-minutes: 20
         working-directory: ios
         run: |
-          set -o pipefail
           xcrun simctl boot ${{ steps.sims.outputs.std }} || true
-          xcodebuild test-without-building -project Tuulit.xcodeproj -scheme Tuulit -only-testing:TuulitTests             -destination id=${{ steps.sims.outputs.std }} -test-timeouts-enabled YES -default-test-execution-time-allowance 120             -resultBundlePath UnitResults CODE_SIGNING_ALLOWED=NO 2>&1 | tee unit.log | grep -E "Test Case|error:|Executed|TEST (SUCCEEDED|FAILED)|Testing failed|Failing tests"
+          set +e
+          xcodebuild test-without-building -project Tuulit.xcodeproj -scheme Tuulit -only-testing:TuulitTests \
+            -destination id=${{ steps.sims.outputs.std }} -test-timeouts-enabled YES -default-test-execution-time-allowance 120 \
+            -resultBundlePath UnitResults.xcresult CODE_SIGNING_ALLOWED=NO > unit.log 2>&1
+          code=$?
+          grep -iE "test case|error:|TEST EXECUTE|Failing tests" unit.log
+          exit $code
       - name: UI tests on ${{ steps.sims.outputs.names }}
         timeout-minutes: 45
         working-directory: ios
         run: |
-          set -o pipefail
-          xcodebuild test-without-building -project Tuulit.xcodeproj -scheme Tuulit -only-testing:TuulitUITests             ${{ steps.sims.outputs.all }} -test-timeouts-enabled YES -default-test-execution-time-allowance 180             -maximum-concurrent-test-simulator-destinations 1             -resultBundlePath UIResults CODE_SIGNING_ALLOWED=NO 2>&1 | tee ui.log | grep -E "Test Case|error:|Executed|TEST (SUCCEEDED|FAILED)|Testing failed|Failing tests"
+          set +e
+          xcodebuild test-without-building -project Tuulit.xcodeproj -scheme Tuulit -only-testing:TuulitUITests/TuulitUITests \
+            ${{ steps.sims.outputs.all }} -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
+            -maximum-concurrent-test-simulator-destinations 1 \
+            -resultBundlePath UIResults.xcresult CODE_SIGNING_ALLOWED=NO > ui.log 2>&1
+          code=$?
+          grep -iE "test case|error:|TEST EXECUTE|Failing tests" ui.log
+          exit $code
+      - name: Screenshots
+        if: always() && steps.sims.outputs.large != ''
+        timeout-minutes: 25
+        working-directory: ios
+        run: |
+          xcrun simctl boot ${{ steps.sims.outputs.large }} || true
+          xcrun simctl bootstatus ${{ steps.sims.outputs.large }}
+          xcrun simctl status_bar ${{ steps.sims.outputs.large }} override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          set +e
+          xcodebuild test-without-building -project Tuulit.xcodeproj -scheme Tuulit -only-testing:TuulitUITests/ScreenshotTests \
+            -destination id=${{ steps.sims.outputs.large }} -resultBundlePath Shots.xcresult CODE_SIGNING_ALLOWED=NO > shots.log 2>&1
+          code=$?
+          grep -iE "test case|error:|TEST EXECUTE" shots.log
+          xcrun xcresulttool export attachments --path Shots.xcresult --output-path shots
+          exit $code
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots
+          path: ios/shots
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ios-test-results
           path: |
-            ios/UnitResults.xcresult
-            ios/UIResults.xcresult
             ios/unit.log
             ios/ui.log
+            ios/shots.log
             ios/build.log

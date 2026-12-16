@@ -7,28 +7,47 @@ import TuulitCore
 struct ShellView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var c
+    @Environment(\.tuulitReducedMotion) private var reduced
+    /// A tab is built the first time it's opened, then kept so it remembers where you were.
+    @State private var opened: Set<Tab> = [.today]
+    @State private var typing = false
 
     private var showTabBar: Bool {
         let atRoot = model.paths[model.tab]?.isEmpty ?? true
         let quiet = model.tab == .today && model.settings.notTheDayOn == model.snapshot.today
-        return atRoot && !quiet
+        return atRoot && !quiet && !typing
     }
+
+    private var chrome: AnyTransition { reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity) }
 
     var body: some View {
         @Bindable var m = model
         ZStack(alignment: .bottom) {
             ZStack {
-                tabStack(.today) { TodayView() }.opacity(model.tab == .today ? 1 : 0).allowsHitTesting(model.tab == .today)
-                tabStack(.cycle) { CycleView() }.opacity(model.tab == .cycle ? 1 : 0).allowsHitTesting(model.tab == .cycle)
-                tabStack(.care) { CareView() }.opacity(model.tab == .care ? 1 : 0).allowsHitTesting(model.tab == .care)
-                tabStack(.ask) { AskHomeView() }.opacity(model.tab == .ask ? 1 : 0).allowsHitTesting(model.tab == .ask)
+                tabStack(.today) { TodayView() }
+                tabStack(.cycle) { CycleView() }
+                tabStack(.care) { CareView() }
+                tabStack(.ask) { AskHomeView() }
             }
-            if showTabBar { TabBar().transition(.move(edge: .bottom).combined(with: .opacity)) }
-            if let t = model.toast { ToastView(toast: t).padding(.bottom, showTabBar ? 110 : 30).transition(.opacity) }
+            if showTabBar {
+                EdgeFade(side: .bottom).frame(height: 110).ignoresSafeArea(edges: .bottom).transition(.opacity)
+                TabBar().transition(chrome)
+            }
+            if let t = model.toast {
+                ToastView(toast: t).id(t.id).padding(.bottom, showTabBar ? 100 : 20).transition(chrome)
+            }
         }
-        .animation(.easeOut(duration: 0.2), value: showTabBar)
-        .animation(.easeOut(duration: 0.2), value: model.toast)
-        .sheet(item: $m.logDay) { d in LogComposerView(startDay: d.day).presentationDragIndicator(.visible) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
+        .animation(Motion.gentle(reduced), value: showTabBar)
+        .animation(Motion.gentle(reduced), value: model.toast)
+        .onChange(of: model.tab, initial: true) { _, t in opened.insert(t) }
+        .sheet(item: $m.logDay) { d in
+            LogComposerView(startDay: d.day)
+                .environment(\.palette, c).environment(\.tuulitReducedMotion, reduced)
+                .presentationDragIndicator(.visible)
+                .presentationBackground(c.cream)
+        }
         .sheet(item: $m.sheet) { s in
             Group {
                 switch s {
@@ -37,19 +56,26 @@ struct ShellView: View {
                 case .bananaMode: BananaModeSheet()
                 }
             }
+            .environment(\.palette, c).environment(\.tuulitReducedMotion, reduced)
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+            .presentationBackground(c.cream)
         }
     }
 
-    private func tabStack<Root: View>(_ tab: Tab, @ViewBuilder root: () -> Root) -> some View {
+    @ViewBuilder private func tabStack<Root: View>(_ tab: Tab, @ViewBuilder root: @escaping () -> Root) -> some View {
         @Bindable var m = model
-        return NavigationStack(path: Binding(get: { m.paths[tab] ?? [] }, set: { m.paths[tab] = $0 })) {
-            root()
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: Route.self) { r in
-                    RouteView(route: r).toolbar(.hidden, for: .navigationBar)
-                }
+        let on = model.tab == tab
+        if on || opened.contains(tab) {
+            NavigationStack(path: Binding(get: { m.paths[tab] ?? [] }, set: { m.paths[tab] = $0 })) {
+                root()
+                    .environment(\.tabRoot, tab)
+                    .toolbar(.hidden, for: .navigationBar)
+                    .navigationDestination(for: Route.self) { r in RouteView(route: r).environment(\.tabRoot, nil) }
+            }
+            .opacity(on ? 1 : 0)
+            .allowsHitTesting(on)
+            .accessibilityHidden(!on)
         }
     }
 }
@@ -84,103 +110,108 @@ struct RouteView: View {
     }
 }
 
+/// The floating tab bar. Content scrolls underneath it, the highlight slides between tabs, and the
+/// banana Log button sits on top in the middle, where either thumb reaches it.
 private struct TabBar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var c
     @Environment(\.tuulitReducedMotion) private var reduced
-    @State private var pressed = false
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Namespace private var highlight
 
     var body: some View {
         HStack(spacing: 0) {
             item(.today, "Today", Icons.today)
             item(.cycle, "Cycle", Icons.cycle)
-            Color.clear.frame(width: 78)
+            logButton.frame(width: 76)
             item(.care, "Care", Icons.care)
             item(.ask, "Ask", Icons.ask)
         }
-        .padding(.horizontal, 8)
-        .frame(height: 76)
-        .background(c.oat, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
-        .shadow(color: c.period.opacity(0.18), radius: 18, y: 6)
-        .overlay(alignment: .top) {
-            Button { model.openLog(model.snapshot.today) } label: {
-                ZStack {
-                    Circle().fill(c.oat).frame(width: 76, height: 76)
-                    Circle().fill(c.banana).frame(width: 66, height: 66)
-                    TIcon(Icons.plus, size: 30, color: c.onBanana).rotationEffect(.degrees(pressed && !reduced ? 90 : 0))
-                }
-            }
-            .buttonStyle(LogButtonStyle(pressed: $pressed))
-            .offset(y: -26)
-            .accessibilityLabel("Log")
-            .accessibilityHint("Log today's period, mood and symptoms")
-            .accessibilityIdentifier("tab.log")
+        .padding(6)
+        .floatingSurface(RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .frame(maxWidth: 480)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 2)
+        // Labels stay readable without the bar taking over the screen; the large-content viewer covers the rest.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .sensoryFeedback(.selection, trigger: model.tab)
+    }
+
+    private var logButton: some View {
+        Button { model.openLog(model.snapshot.today) } label: {
+            TIcon(Icons.plus, size: 28, color: c.onBanana)
+                .frame(width: 64, height: 64)
+                .background(c.banana, in: Circle())
+                .overlay(Circle().strokeBorder(contrast == .increased ? c.ink : Color.white.opacity(c.isDark ? 0.15 : 0.5), lineWidth: contrast == .increased ? 2 : 1))
+                .shadow(color: c.banana.opacity(c.isDark ? 0.25 : 0.55), radius: 10, y: 5)
+                .contentShape(Circle())
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 4)
-        .sensoryFeedback(.impact(weight: .light), trigger: model.logDay)
+        .buttonStyle(PressScale(scale: 0.92))
+        .offset(y: -12)
+        .sensoryFeedback(.impact(weight: .light), trigger: model.logDay) { old, new in old == nil && new != nil }
+        .accessibilityLabel("Log")
+        .accessibilityHint("Log today's period, mood and symptoms")
+        .accessibilityIdentifier("tab.log")
+        .accessibilityShowsLargeContentViewer { Text("Log") }
     }
 
     private func item(_ tab: Tab, _ label: String, _ icon: IconDef) -> some View {
         let on = model.tab == tab
         return Button {
-            if model.tab == tab { model.paths[tab] = [] } else { model.tab = tab }
+            withAnimation(Motion.gentle(reduced)) { model.select(tab) }
         } label: {
-            VStack(spacing: 4) {
-                TIcon(icon, size: 24, color: on ? c.periodDeep : c.inkMuted)
-                T(label, .tab, on ? c.ink : c.inkMuted, lines: 1)
+            VStack(spacing: 3) {
+                TIcon(icon, size: 24, color: on ? c.periodDeep : c.ink.opacity(0.72))
+                T(label, .tab, on ? c.ink : c.ink.opacity(0.72), lines: 1)
             }
-            .frame(maxWidth: .infinity, minHeight: 60)
-            .background(on ? c.peachSoft : .clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background {
+                if on {
+                    RoundedRectangle(cornerRadius: 28, style: .continuous).fill(c.peachSoft)
+                        .matchedGeometryEffect(id: "tab", in: highlight)
+                }
+            }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScale(scale: 0.94))
         .accessibilityLabel(label)
         .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
         .accessibilityIdentifier("tab.\(label.lowercased())")
+        .accessibilityShowsLargeContentViewer { Text(label) }
     }
 }
 
-private struct LogButtonStyle: ButtonStyle {
-    @Binding var pressed: Bool
-    @Environment(\.tuulitReducedMotion) private var reduced
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduced ? 0.9 : 1)
-            .animation(reduced ? nil : .spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
-            .onChange(of: configuration.isPressed) { _, p in pressed = p }
-    }
-}
-
+/// A short confirmation. It rises from the bottom and leaves the same way; flick it down to
+/// dismiss it early.
 private struct ToastView: View {
     let toast: Toast
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var c
+    @GestureState(resetTransaction: Transaction(animation: Motion.flick)) private var drag: CGFloat = 0
 
     var body: some View {
         HStack(spacing: 10) {
-            TIcon(Icons.check, size: 18, color: c.onInk)
+            TIcon(Icons.check, size: 18, color: c.onInk).accessibilityHidden(true)
             T(toast.text, .label, c.onInk)
             if let label = toast.actionLabel {
-                Button(label) { model.runToastAction() }
-                    .tStyle(.label, c.onInk).underline()
+                Button { model.runToastAction() } label: {
+                    T(label, .label, c.onInk).underline().padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(PressScale())
+                .padding(.vertical, -10)
             }
         }
-        .padding(.horizontal, 18).padding(.vertical, 12)
+        .padding(.leading, 18).padding(.trailing, toast.actionLabel == nil ? 18 : 10).padding(.vertical, 13)
         .background(c.ink, in: Capsule())
-        .accessibilityElement(children: .combine)
+        .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
+        .padding(.horizontal, 20)
+        .offset(y: drag)
+        .gesture(
+            DragGesture(minimumDistance: 8)
+                .updating($drag) { v, s, _ in s = v.translation.height > 0 ? v.translation.height : Motion.rubberBand(v.translation.height, dimension: 60) }
+                .onEnded { v in if v.predictedEndTranslation.height > 40 { model.dismissToast() } }
+        )
+        .accessibilityElement(children: .contain)
         .onAppear { UIAccessibility.post(notification: .announcement, argument: toast.text) }
-    }
-}
-
-/// Keeps the edge-swipe back gesture working while the system navigation bar is hidden.
-extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
-    override open func viewDidLoad() {
-        super.viewDidLoad()
-        interactivePopGestureRecognizer?.delegate = self
-    }
-
-    public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        viewControllers.count > 1
     }
 }
