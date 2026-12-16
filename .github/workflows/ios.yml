@@ -87,6 +87,7 @@ jobs:
           code=$?
           grep -iE "test case|error:|TEST EXECUTE|Failing tests" ui.log
           [ $code -eq 0 ] || xcrun xcresulttool get test-results summary --path UIResults.xcresult | tee ui-failures.json
+          [ $code -eq 0 ] || xcrun xcresulttool export attachments --path UIResults.xcresult --output-path ui-failure-shots --only-failures
           exit $code
       - name: Screenshots
         if: always() && steps.sims.outputs.large != ''
@@ -118,5 +119,6 @@ jobs:
             ios/unit.log
             ios/ui.log
             ios/ui-failures.json
+            ios/ui-failure-shots
             ios/shots.log
             ios/build.log

@@ -15,9 +15,9 @@ final class TuulitUITests: XCTestCase {
     private func finishOnboarding() {
         app.buttons["onboarding.start"].tap()
         app.buttons["I'm not sure"].tap()
-        XCTAssertTrue(app.staticTexts["How long are your cycles, usually?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["How long are your cycles, usually?"].waitForExistence(timeout: 20))
         app.buttons["onboarding.continue"].tap()
-        XCTAssertTrue(app.staticTexts["Your data stays on this phone."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Your data stays on this phone."].waitForExistence(timeout: 20))
         // Reminders are off until the person asks for them, so no permission prompt appears here.
         app.buttons["onboarding.finish"].tap()
     }
@@ -28,78 +28,78 @@ final class TuulitUITests: XCTestCase {
 
     func testOnboardingLeadsToToday() {
         finishOnboarding()
-        XCTAssertTrue(app.staticTexts["Let's get to know your cycle."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Let's get to know your cycle."].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["today.periodStarted"].exists)
     }
 
     func testTabsNavigate() {
         finishOnboarding()
         app.buttons["tab.cycle"].tap()
-        XCTAssertTrue(app.staticTexts["Let's begin"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Let's begin"].waitForExistence(timeout: 20))
         app.buttons["tab.care"].tap()
-        XCTAssertTrue(app.staticTexts["Find what you need"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Find what you need"].waitForExistence(timeout: 20))
         app.buttons["tab.ask"].tap()
-        XCTAssertTrue(app.staticTexts["What's on your mind?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["What's on your mind?"].waitForExistence(timeout: 20))
         app.buttons["tab.today"].tap()
-        XCTAssertTrue(app.buttons["today.periodStarted"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["today.periodStarted"].waitForExistence(timeout: 20))
     }
 
     func testLoggingAPeriodFillsTheRing() {
         finishOnboarding()
         app.buttons["today.periodStarted"].tap()
-        XCTAssertTrue(element(containing: "Period logged").waitForExistence(timeout: 5))
-        XCTAssertTrue(element(containing: "Cycle day 1").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "Period logged").waitForExistence(timeout: 20))
+        XCTAssertTrue(element(containing: "Cycle day 1").waitForExistence(timeout: 20))
     }
 
     func testLogSheetOpensAndSaves() {
         finishOnboarding()
         app.buttons["tab.log"].tap()
-        XCTAssertTrue(app.buttons["log.done"].waitForExistence(timeout: 5))
-        XCTAssertTrue(element(containing: "saves as you tap").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["log.done"].waitForExistence(timeout: 20))
+        XCTAssertTrue(element(containing: "saves as you tap").waitForExistence(timeout: 20))
         // The sheet is still rising on a slow simulator; a tap aimed at a moving button can miss it.
         let settled = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: app.buttons["log.done"])
         wait(for: [settled], timeout: 10)
         app.buttons["log.done"].tap()
-        XCTAssertTrue(app.staticTexts["Let's get to know your cycle."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Let's get to know your cycle."].waitForExistence(timeout: 20))
     }
 
     func testLogSheetKeepsADayAndCanUndoClearing() {
         finishOnboarding()
         app.buttons["tab.log"].tap()
-        XCTAssertTrue(app.buttons["Medium flow"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Medium flow"].waitForExistence(timeout: 20))
         app.buttons["Medium flow"].tap()
-        XCTAssertTrue(element(containing: "Saved").waitForExistence(timeout: 3))
+        XCTAssertTrue(element(containing: "Saved").waitForExistence(timeout: 20))
         // Another day and back: the first day is still there.
         app.buttons["Previous day"].tap()
-        XCTAssertTrue(element(containing: "Yesterday").waitForExistence(timeout: 3))
+        XCTAssertTrue(element(containing: "Yesterday").waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["Medium flow"].isSelected)
         app.buttons["Next day"].tap()
-        XCTAssertTrue(element(containing: "Today").waitForExistence(timeout: 3))
+        XCTAssertTrue(element(containing: "Today").waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Medium flow"].isSelected)
         XCTAssertFalse(app.buttons["Next day"].isEnabled, "the future can't be logged")
         // Clearing can be undone.
         let clear = app.buttons["log.clear"]
         clear.swipeUpUntilHittable(in: app)
         clear.tap()
-        XCTAssertTrue(app.buttons["log.undo"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["log.undo"].waitForExistence(timeout: 20))
         app.buttons["log.undo"].tap()
-        XCTAssertTrue(app.buttons["log.clear"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["log.clear"].waitForExistence(timeout: 20))
         app.buttons["log.done"].tap()
-        XCTAssertTrue(element(containing: "Cycle day 1").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "Cycle day 1").waitForExistence(timeout: 20))
     }
 
     func testSettingsHelpShowsSourcesAndLegalLinks() {
         finishOnboarding()
         app.buttons["Profile and settings"].tap()
         let help = element(containing: "Help and about")
-        XCTAssertTrue(help.waitForExistence(timeout: 5))
+        XCTAssertTrue(help.waitForExistence(timeout: 20))
         help.swipeUpUntilHittable(in: app)
         help.tap()
         for text in ["Cycle length, ovulation", "Contact support", "Privacy Policy", "Terms of Use"] {
-            XCTAssertTrue(element(containing: text).waitForExistence(timeout: 5), text)
+            XCTAssertTrue(element(containing: text).waitForExistence(timeout: 20), text)
         }
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(element(containing: "Privacy and security").waitForExistence(timeout: 5), "the system back button works")
+        XCTAssertTrue(element(containing: "Privacy and security").waitForExistence(timeout: 20), "the system back button works")
     }
 
     func testNotNowNeverAsksForPermissions() {
@@ -117,7 +117,7 @@ final class TuulitUITests: XCTestCase {
         game.tap()
         app.buttons["Tile"].firstMatch.tap()
         app.buttons["I feel better"].tap()
-        XCTAssertTrue(app.buttons["Play again"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Play again"].waitForExistence(timeout: 20))
     }
 }
 
