@@ -1,0 +1,42 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href="../../launch/src/brand.css"><canvas id=a width=1080 height=1920></canvas><script src=lib.js></script><script src=lady.js></script><script>
+// ?v=surprise|search|friends & f=story
+const Q=new URLSearchParams(location.search),V=Q.get('v'),st=Q.get('f')=='story';H=st?1920:1350;a.height=H;c=a.getContext('2d');
+const tx=(s,x,y,z,col,f='Fraunces',w=700,al='left')=>{font(z,w,f);c.fillStyle=col;c.textAlign=al;c.fillText(s,x,y);c.textAlign='left'};
+const brand=(x,y,col)=>{banana(x+24,y-14,.66,0,'all',{});tx('Tuulit',x+66,y+5,52,col)};
+const cta=(x,y,z,col=K.ink,f=K.cream)=>{const w=wid('Free on Google Play',z,800,'Jakarta')+z*3.6;pill(x+w/2,y,'Free on Google Play',z,col,f,1,.001);return w};
+const legal=(col,x=58)=>tx('Predictions are estimates, not contraception or medical advice. 16+. Google Play is a trademark of Google LLC.',x,st?1700:H-24,17,col,'Jakarta',600);
+const qr=(x,y,w)=>{c.beginPath();c.roundRect(x,y,w,w,26);c.fillStyle=K.cream;c.fill();c.drawImage(QR,x+8,y+8,w-16,w-16)};
+let QR;
+const F={
+surprise(){ // White jeans, meet the visitor who always comes unannounced.
+ bg(K.ban);rays(760,st?1180:900,'#fbd566',.1);brand(58,st?150:88,K.ink);
+ const y=st?360:262,z=st?176:148;tx('White jeans?',54,y,z,K.ink);tx('Wear them.',54,y+z*.98,z,K.deep);
+ tx('Tuulit estimates when your',60,y+z*1.55,st?42:36,K.ink,'Jakarta',700);tx('period is likely to show up.',60,y+z*1.55+(st?54:46),st?42:36,K.ink,'Jakarta',700);
+ const lx=st?740:790,s=st?1.36:1.04,ly=(st?1480:1104)-262*s;
+ c.globalAlpha=.16;c.fillStyle=K.ink;c.beginPath();c.ellipse(lx,ly+262*s,130*s,14*s,0,0,TAU);c.ellipse(lx-345*s,ly+262*s,100*s,12*s,0,0,TAU);c.fill();c.globalAlpha=1;
+ lady('maya',lx,ly,s,[-60,-20,104,-282,-56,244,44,236,10,.05,.08],{m:.9,sw:8});
+ const dx=lx-345*s,dy=ly+148*s;dropGuy(dx,dy,84*s,.12,{sign:1,wave:0});
+ G(dx,dy+88*s,-.05,s,s,()=>{shape(()=>c.roundRect(-118,-38,236,82,16),K.cream);c.fillStyle=K.ink;tx('Likely in',0,-6,26,K.ink,'Jakarta',700,'center');tx('5 days',0,32,40,K.deep,'Fraunces',700,'center');circ(-118,8,13,K.ink);circ(118,8,13,K.ink)});
+ if(st)cta(60,1592,44);else{qr(56,1124,160);cta(240,1244,31);tx('Scan to download',250,1172,28,K.ink,'Jakarta',700)}legal(K.ink)},
+search(){ // The 2 a.m. search history.
+ bg('#4a3b78');for(let i=0;i<34;i++)spark(R(i)*W,R(i+50)*H*.75,5+R(i+9)*10,i%3?'#8b78c4':K.ban,0);circ(st?900:930,st?190:120,62,K.soft);circ(st?874:904,st?172:102,54,'#4a3b78');
+ brand(58,st?150:88,K.cream);const y0=st?350:248,z=st?150:128;tx('You, at 2 a.m.',54,y0,z,K.cream);
+ const qs=['why am I crying at an advert','can cramps just… not','is it my period or my personality'];
+ qs.forEach((s,i)=>{const y=y0+(st?86:64)+i*(st?126:108),h=st?98:86;c.beginPath();c.roundRect(54,y,st?930:870,h,h/2);c.fillStyle=i==2?K.ban:K.cream;c.fill();c.strokeStyle=K.ink;c.lineWidth=7;c.lineCap='round';c.beginPath();c.arc(106,y+h/2-4,14,0,TAU);c.moveTo(117,y+h/2+8);c.lineTo(127,y+h/2+18);c.stroke();tx(s,152,y+h/2+14,st?44:40,K.ink,'Jakarta',i==2?800:600)});
+ const bx=st?560:720,by=st?1290:1060,s=st?1.28:1.14;
+ c.save();c.globalAlpha=.25;circ(bx,by-60*s,210*s,K.soft);c.restore();
+ lady('lena',bx,by,s,[-30,-62,34,-62,0,0,0,0,0,0,-.1],{half:1,m:-.35,cry:.35,look:[0,1]});
+ G(bx,by-60*s,-.04,s,s,()=>{shape(()=>c.roundRect(-34,-62,68,118,14),K.ink);circ(0,-34,9,K.ban)});for(const q of[-38,38]){circ(bx+q*s,by-58*s,19*s,K.ink);circ(bx+q*s,by-58*s,13*s,CAST.lena.skin)}
+ shape(()=>{c.moveTo(-20,H+20);c.lineTo(-20,by+(st?60:-14)*s);c.bezierCurveTo(bx-330*s,by-30*s,bx-190*s,by-50*s,bx-130*s,by-42*s);c.quadraticCurveTo(bx,by-12*s,bx+130*s,by-42*s);c.bezierCurveTo(bx+230*s,by-10*s,W-40,by+50*s,W+20,by+70*s);c.lineTo(W+20,H+20)},K.coral,8);
+ if(!st)for(let i=5;i<9;i++)heart(90+i*126,by+(150+(i%2)*44)*s*.9,17,'#ee917d',(i%2-.5)*.5);
+ const ty=st?1478:1128;tx('There’s a kinder place to ask.',56,ty,st?70:56,K.cream);
+ if(st){cta(56,1594,42)}else{qr(56,1152,144);cta(222,1224,31);}legal(K.ink)},
+friends(){ // The group chat, off the phone.
+ bg(K.rose);rays(540,st?1200:860,'#f5cbd0',.1);brand(58,st?150:88,K.ink);
+ const y=st?360:250,z=st?158:132;tx('Every mood.',54,y,z,K.coral);tx('Every body.',54,y+z*.96,z,K.lild);tx('Every cycle.',54,y+z*1.92,z,K.ink);
+ const gy=st?1170:912,s=st?1.06:.95;const P=[['zuri',D.both[0],150],['amira',D.disco[0],345],['rosa',[-62,-18,62,-18,-44,244,58,238,0,0,.08],545],['ines',D.twirl[1],745],['maya',D.up[2],935]];
+ for(let i=0;i<26;i++){const x=R(i+3)*W,yy=(st?860:560)+R(i+70)*(st?520:420),r=10+R(i)*12;[()=>heart(x,yy,r,K.coral,R(i)),()=>spark(x,yy,r*1.4,K.ban,R(i)),()=>circ(x,yy,r*.5,K.lil)][i%3]()}
+ c.globalAlpha=.13;c.fillStyle=K.ink;for(const p of P){c.beginPath();c.ellipse(p[2],gy+260*s,100*s,14,0,0,TAU);c.fill()}c.globalAlpha=1;
+ for(const i of[1,3,0,4,2]){const p=P[i];lady(p[0],p[2],gy+(i%2?-26:0),s,p[1],{m:[1,.8,1,.8,1][i],sw:[14,0,0,-18,10][i]})}
+ if(st){tx('Send this to your group chat.',60,1524,44,K.ink,'Jakarta',800);cta(56,1600,40)}else{cta(56,1250,31);tx('Send this to your group chat.',500,1260,29,K.ink,'Jakarta',800);}legal(K.ink)}};
+window.ready=loadAll().then(async()=>{QR=new Image();QR.src='../../launch/src/qr.svg';await QR.decode();F[V]();return 1})</script>
