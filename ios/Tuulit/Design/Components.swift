@@ -90,8 +90,8 @@ struct Chip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                if selected { TIcon(Icons.check, size: 14, color: c.ink) }
-                T(label, .label, c.ink, lines: 1)
+                if selected { TIcon(Icons.check, size: 14, color: c.onPeach) }
+                T(label, .label, selected ? c.onPeach : c.ink, lines: 1)
             }
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
@@ -550,7 +550,7 @@ struct MonthGrid: View {
             if m.today { Circle().stroke(c.banana, lineWidth: 3) }
             if selected == day && fill != c.tan { Circle().stroke(c.ink, lineWidth: 1.5).padding(2) }
             VStack(spacing: 1) {
-                T("\(number)", .label, m.period ? c.onPeriod : (disabled ? c.inkFaint.opacity(0.5) : c.ink))
+                T("\(number)", .label, m.period ? c.onPeriod : m.ovulation ? c.onPeach : (disabled ? c.inkFaint.opacity(0.5) : c.ink))
                 Circle().fill(m.logged ? c.toffee : .clear).frame(width: 4, height: 4)
             }
         }

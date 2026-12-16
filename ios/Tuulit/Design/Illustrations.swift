@@ -64,7 +64,7 @@ struct CycleRing<Content: View>: View {
         if prediction.loggedPeriodDays.contains(day) { return c.period }
         if prediction.predictedPeriodDays.contains(day) { return c.periodSoft }
         if day == prediction.estimatedOvulationDay { return c.fertile }
-        if prediction.estimatedFertileDays.contains(day) { return c.fertileSoft }
+        if prediction.estimatedFertileDays.contains(day) { return c.fertile.opacity(0.45) }
         if day < today { return c.tan }
         return c.sand
     }
@@ -94,7 +94,8 @@ struct CycleRing<Content: View>: View {
     var body: some View {
         ZStack {
             Canvas { ctx, sz in render(&ctx, sz) }
-            content()
+            // The ring can't grow with the text, so the text inside it stops before it would cross the ring.
+            content().dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .combine)
@@ -137,7 +138,7 @@ struct MoodBlob: View {
         let rr: CGFloat = selected ? r : r * 0.86
         fillCircle(&ctx, center, rr, selected ? c.moodColorStrong(score) : c.moodColor(score))
         if selected { ctx.stroke(circlePath(center, r * 0.95), with: .color(c.ink), lineWidth: r * 0.06) }
-        drawFace(&ctx, center: center, r: r * 0.55, score: score, ink: c.ink)
+        drawFace(&ctx, center: center, r: r * 0.55, score: score, ink: selected ? c.onPeach : c.ink)
     }
 
     var body: some View {

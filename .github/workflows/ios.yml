@@ -86,6 +86,7 @@ jobs:
             -resultBundlePath UIResults.xcresult CODE_SIGNING_ALLOWED=NO > ui.log 2>&1
           code=$?
           grep -iE "test case|error:|TEST EXECUTE|Failing tests" ui.log
+          [ $code -eq 0 ] || xcrun xcresulttool get test-results summary --path UIResults.xcresult | tee ui-failures.json
           exit $code
       - name: Screenshots
         if: always() && steps.sims.outputs.large != ''
@@ -116,5 +117,6 @@ jobs:
           path: |
             ios/unit.log
             ios/ui.log
+            ios/ui-failures.json
             ios/shots.log
             ios/build.log

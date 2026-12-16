@@ -43,8 +43,8 @@ struct NeedSomethingSheet: View {
                             if n.label == "Tell my person" { model.sheet = .sos } else { picked = n }
                         } label: {
                             VStack(spacing: 6) {
-                                TIcon(n.icon, size: 22, color: on ? c.periodDeep : c.inkMuted)
-                                T(n.label, .caption, align: .center, lines: 2).minimumScaleFactor(0.85)
+                                TIcon(n.icon, size: 22, color: on ? Palette.light.periodDeep : c.inkMuted)
+                                T(n.label, .caption, on ? c.onPeach : c.ink, align: .center, lines: 2).minimumScaleFactor(0.85)
                             }
                             .frame(maxWidth: .infinity, minHeight: 72)
                             .padding(.horizontal, 4)

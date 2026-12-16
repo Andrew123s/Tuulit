@@ -51,6 +51,11 @@ enum MascotColors {
     static let blush = Color(hex: 0xF49A8C, alpha: 0.4)
 }
 
+extension Palette {
+    /// Text on strong pastel fills, which stay light in both modes.
+    var onPeach: Color { Palette.light.ink }
+}
+
 private struct PaletteKey: EnvironmentKey { static let defaultValue = Palette.light }
 private struct ReducedMotionKey: EnvironmentKey { static let defaultValue = false }
 

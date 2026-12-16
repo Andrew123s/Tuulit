@@ -55,7 +55,10 @@ final class TuulitUITests: XCTestCase {
         finishOnboarding()
         app.buttons["tab.log"].tap()
         XCTAssertTrue(app.buttons["log.done"].waitForExistence(timeout: 5))
-        XCTAssertTrue(element(containing: "saves as you tap").exists)
+        XCTAssertTrue(element(containing: "saves as you tap").waitForExistence(timeout: 5))
+        // The sheet is still rising on a slow simulator; a tap aimed at a moving button can miss it.
+        let settled = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: app.buttons["log.done"])
+        wait(for: [settled], timeout: 10)
         app.buttons["log.done"].tap()
         XCTAssertTrue(app.staticTexts["Let's get to know your cycle."].waitForExistence(timeout: 5))
     }

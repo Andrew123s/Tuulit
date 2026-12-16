@@ -5,6 +5,7 @@ import TuulitCore
 /// "What would help right now?", the optional account prompt and Tuulit SOS.
 struct TodayView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.palette) private var c
 
     var body: some View {
@@ -126,13 +127,15 @@ struct TodayView: View {
     }
 
     private var quickActions: some View {
-        HStack {
+        // Four across normally; two by two when the text is large, so no label is cut off.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(FlowLayout(spacing: 14)) : AnyLayout(HStackLayout())
+        return layout {
             QuickAction(label: "Log period", icon: Icons.drop, bg: c.periodSoft, tint: c.periodDeep) { model.openLog(model.snapshot.today) }
-            Spacer(minLength: 4)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
             QuickAction(label: "Symptoms", icon: Icons.spark, bg: c.fertileSoft, tint: c.lilacDeep) { model.openLog(model.snapshot.today) }
-            Spacer(minLength: 4)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
             QuickAction(label: "Feel better", icon: Icons.care, bg: c.roseSoft, tint: c.periodDeep) { model.sheet = .needSomething }
-            Spacer(minLength: 4)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
             QuickAction(label: "Calendar", icon: Icons.cycle, bg: c.bananaSoft, tint: c.toffee) { model.tab = .cycle }
         }
         .padding(.top, 18)
@@ -236,13 +239,14 @@ private struct QuickAction: View {
     let bg: Color
     let tint: Color
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
                 TIcon(icon, size: 26, color: tint).frame(width: 58, height: 58).background(bg, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                T(label, .caption, lines: 1).minimumScaleFactor(0.8)
+                T(label, .caption, lines: typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
             }
-            .frame(width: 78)
+            .frame(width: typeSize.isAccessibilitySize ? 150 : 78)
         }
         .buttonStyle(PressScale())
         .accessibilityLabel(label)

@@ -51,6 +51,7 @@ struct AskGate: View {
 
 struct AskHomeView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.palette) private var c
     @State private var draft = ""
 
@@ -67,6 +68,7 @@ struct AskHomeView: View {
     var body: some View {
         let tints = [c.fertileSoft, c.roseSoft, c.peachSoft, c.bananaSoft, c.periodSoft, c.sand]
         let iconTints = [c.lilacDeep, c.periodDeep, c.toffee, c.toffee, c.periodDeep, c.ink]
+        let big = typeSize.isAccessibilitySize
         ScreenScroll {
             ZStack(alignment: .topLeading) {
                 c.fertileSoft
@@ -92,8 +94,8 @@ struct AskHomeView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             TIcon(sc.icon, size: 20, color: iconTints[i]).frame(width: 38, height: 38).background(c.oat, in: Circle())
                             Spacer(minLength: 8)
-                            T(sc.label, .label, lines: 2)
-                            T(sc.sub, .caption, c.inkMuted, lines: 1)
+                            T(sc.label, .label, lines: big ? 4 : 2)
+                            T(sc.sub, .caption, c.inkMuted, lines: big ? 3 : 1)
                         }
                         .padding(14).frame(maxWidth: .infinity, minHeight: 124, alignment: .topLeading)
                         .background(tints[i], in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -288,7 +290,7 @@ private struct Bubble: View {
                     let paragraphs = message.text.components(separatedBy: "\n").filter { !$0.isBlank }
                     ForEach(Array(paragraphs.enumerated()), id: \.offset) { i, p in
                         let bullet = p.trimmed.hasPrefix("- ") || p.trimmed.hasPrefix("• ") || p.trimmed.range(of: #"^\d+[.)] "#, options: .regularExpression) != nil
-                        T(p.trimmed, i == 0 && !mine && !message.failed ? .subtitle : .body)
+                        T(p.trimmed, i == 0 && !mine && !message.failed ? .subtitle : .body, mine ? c.onPeach : nil)
                             .padding(.top, i == 0 ? 0 : bullet ? 4 : 8).padding(.leading, bullet ? 4 : 0)
                     }
                     if !mine && !message.failed {

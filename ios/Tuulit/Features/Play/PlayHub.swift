@@ -19,7 +19,7 @@ struct PlayHub: View {
             Button { model.push(.game(featured.id)) } label: {
                 ZStack(alignment: .leading) {
                     look.bg
-                    GameArt(id: featured.id).frame(width: 170, height: 170).frame(maxWidth: .infinity, alignment: .trailing)
+                    GameArt(id: featured.id).environment(\.palette, .light).frame(width: 170, height: 170).frame(maxWidth: .infinity, alignment: .trailing)
                     VStack(alignment: .leading, spacing: 4) {
                         Overline("Featured game", look.ink)
                         T(featured.title, .display, look.ink)
@@ -49,7 +49,6 @@ struct PlayHub: View {
                     .background(lk.bg, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
                 }
                 .buttonStyle(PressScale())
-                .layoutPriority(1.2)
                 VStack(alignment: .leading, spacing: 2) {
                     T("\(plays)", .display)
                     T(plays == 1 ? "game played" : "games played", .caption, c.inkMuted)
