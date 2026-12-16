@@ -21,7 +21,7 @@ Already done and verified on 2026-11-24:
    - For the GitHub Actions build you don't need it: without it, the app runs in local-only mode.
 6. Skip the console's "Add Firebase SDK" and "Add initialization code" steps. The project already includes them.
 
-Without this file, the app still runs fully on the phone, but accounts, backup, Ask and Connect explain that they aren't set up. Android behaves the same without its file.
+Without this file, the app still runs fully on the phone, but accounts, backup, Ask and Connect say they aren't available. Android behaves the same without its file.
 
 ## 2. Push notifications for Connect (APNs key)
 
@@ -47,11 +47,10 @@ The Worker already sends iPhones a discreet alert (`Tuulit · Take a quick momen
 Create `ios/Config/Local.xcconfig`. It's gitignored.
 
 ```
-TUULIT_API_BASE_URL = https:/$()/tuulit-api.mybeatstar.workers.dev
 TUULIT_TEAM_ID = YOURTEAMID
 ```
 
-The `/$()/` is how xcconfig files write `//`. The Worker URL is public; every real secret stays in the Worker. These are AI, Brevo, the R2 signing key and the service account.
+The Worker and website addresses are already set in `Tuulit.xcconfig`, where `/$()/` is how xcconfig files write `//`. They are public; every real secret stays in the Worker. These are AI, Brevo, the R2 signing key and the service account.
 
 ## 5. Build on a Mac
 

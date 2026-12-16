@@ -70,7 +70,7 @@ final class AppModel {
     struct LogDay: Identifiable, Equatable { let day: Int; var id: Int { day } }
 
     /// Automated tests run on an in-memory store. Debug builds only.
-    static var isUITest: Bool {
+    nonisolated static var isUITest: Bool {
         #if DEBUG
         return ProcessInfo.processInfo.arguments.contains("-uitest")
         #else

@@ -10,6 +10,11 @@
 
 CI runs on every push that touches `ios/` (see `.github/workflows/ios.yml`). The UI tests launch with `-uitest`, which uses an in-memory store and keeps Firebase off, so they need no secrets and never touch real data.
 
+## Screenshots and preflight
+
+- `ScreenshotTests` opens the app with sample logs (`-demo`, debug builds only) in light, dark and large text. CI uploads the pictures as `ios-screenshots`.
+- `python3 ios/tools/preflight.py` checks links, permissions, visible text and release safety. CI runs it with `--ci`.
+
 ## Manual checks still needed on a real iPhone
 
 These need a real device, or setup that CI can't do:
