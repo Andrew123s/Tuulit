@@ -22,23 +22,23 @@ final class ScreenshotTests: XCTestCase {
 
     private func tour(_ app: XCUIApplication, _ prefix: String) {
         shot("\(prefix)-01-today")
-        app.buttons["tab.log"].tap()
+        app.buttons["tab.log"].tapWhenStill()
         XCTAssertTrue(app.buttons["log.done"].waitForExistence(timeout: 5))
         shot("\(prefix)-02-log")
         app.swipeUp()
         shot("\(prefix)-03-log-scrolled")
-        app.buttons["log.done"].tap()
+        app.buttons["log.done"].tapWhenStill()
         shot("\(prefix)-04-toast")
-        app.buttons["tab.cycle"].tap()
+        app.buttons["tab.cycle"].tapWhenStill()
         shot("\(prefix)-05-cycle")
-        app.buttons["tab.care"].tap()
+        app.buttons["tab.care"].tapWhenStill()
         shot("\(prefix)-06-care")
-        app.buttons["Play"].firstMatch.tap()
+        app.buttons["Play"].firstMatch.tapWhenStill()
         shot("\(prefix)-07-play")
-        app.buttons["tab.ask"].tap()
+        app.buttons["tab.ask"].tapWhenStill()
         shot("\(prefix)-08-ask")
-        app.buttons["tab.today"].tap()
-        app.buttons["Profile and settings"].tap()
+        app.buttons["tab.today"].tapWhenStill()
+        app.buttons["Profile and settings"].tapWhenStill()
         shot("\(prefix)-09-you")
     }
 
@@ -53,11 +53,11 @@ final class ScreenshotTests: XCTestCase {
         app.launchArguments = ["-uitest"]
         app.launch()
         shot("first-01-welcome")
-        app.buttons["onboarding.start"].tap()
+        app.buttons["onboarding.start"].tapWhenStill()
         shot("first-02-period")
-        app.buttons["I'm not sure"].tap()
+        app.buttons["I'm not sure"].tapWhenStill()
         shot("first-03-cycle")
-        app.buttons["onboarding.continue"].tap()
+        app.buttons["onboarding.continue"].tapWhenStill()
         shot("first-04-privacy")
     }
 }

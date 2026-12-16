@@ -22,13 +22,13 @@ final class TuulitUITests: XCTestCase {
     }
 
     private func finishOnboarding() {
-        app.buttons["onboarding.start"].tap()
-        app.buttons["I'm not sure"].tap()
+        app.buttons["onboarding.start"].tapWhenStill()
+        app.buttons["I'm not sure"].tapWhenStill()
         XCTAssertTrue(app.staticTexts["How long are your cycles, usually?"].waitForExistence(timeout: 20))
-        app.buttons["onboarding.continue"].tap()
+        app.buttons["onboarding.continue"].tapWhenStill()
         XCTAssertTrue(app.staticTexts["Your data stays on this phone."].waitForExistence(timeout: 20))
         // Reminders are off until the person asks for them, so no permission prompt appears here.
-        app.buttons["onboarding.finish"].tap()
+        app.buttons["onboarding.finish"].tapWhenStill()
     }
 
     private func element(containing text: String) -> XCUIElement {
@@ -43,13 +43,13 @@ final class TuulitUITests: XCTestCase {
 
     func testTabsNavigate() {
         finishOnboarding()
-        app.buttons["tab.cycle"].tap()
+        app.buttons["tab.cycle"].tapWhenStill()
         XCTAssertTrue(app.staticTexts["Let's begin"].waitForExistence(timeout: 20))
-        app.buttons["tab.care"].tap()
+        app.buttons["tab.care"].tapWhenStill()
         XCTAssertTrue(app.staticTexts["Find what you need"].waitForExistence(timeout: 20))
-        app.buttons["tab.ask"].tap()
+        app.buttons["tab.ask"].tapWhenStill()
         XCTAssertTrue(app.staticTexts["What's on your mind?"].waitForExistence(timeout: 20))
-        app.buttons["tab.today"].tap()
+        app.buttons["tab.today"].tapWhenStill()
         XCTAssertTrue(app.buttons["today.periodStarted"].waitForExistence(timeout: 20))
     }
 
@@ -57,7 +57,7 @@ final class TuulitUITests: XCTestCase {
         finishOnboarding()
         let start = app.buttons["today.periodStarted"]
         XCTAssertTrue(start.waitForExistence(timeout: 20), "Today offers to log a period")
-        start.tap()
+        start.tapWhenStill()
         let began = Date()
         // What lasts first: the period is stored and the ring shows it. The message only stays for seconds.
         XCTAssertTrue(element(containing: "Cycle day 1").waitForExistence(timeout: 20), "one tap logs the period")
@@ -66,52 +66,52 @@ final class TuulitUITests: XCTestCase {
 
     func testLogSheetOpensAndSaves() {
         finishOnboarding()
-        app.buttons["tab.log"].tap()
+        app.buttons["tab.log"].tapWhenStill()
         XCTAssertTrue(app.buttons["log.done"].waitForExistence(timeout: 20))
         XCTAssertTrue(element(containing: "saves as you tap").waitForExistence(timeout: 20))
         // The sheet is still rising on a slow simulator; a tap aimed at a moving button can miss it.
         let settled = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: app.buttons["log.done"])
         wait(for: [settled], timeout: 10)
-        app.buttons["log.done"].tap()
+        app.buttons["log.done"].tapWhenStill()
         XCTAssertTrue(app.staticTexts["Let's get to know your cycle."].waitForExistence(timeout: 20))
     }
 
     func testLogSheetKeepsADayAndCanUndoClearing() {
         finishOnboarding()
-        app.buttons["tab.log"].tap()
+        app.buttons["tab.log"].tapWhenStill()
         XCTAssertTrue(app.buttons["Medium flow"].waitForExistence(timeout: 20))
-        app.buttons["Medium flow"].tap()
+        app.buttons["Medium flow"].tapWhenStill()
         XCTAssertTrue(element(containing: "Saved").waitForExistence(timeout: 20))
         // Another day and back: the first day is still there.
-        app.buttons["Previous day"].tap()
+        app.buttons["Previous day"].tapWhenStill()
         XCTAssertTrue(element(containing: "Yesterday").waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["Medium flow"].isSelected)
-        app.buttons["Next day"].tap()
+        app.buttons["Next day"].tapWhenStill()
         XCTAssertTrue(element(containing: "Today").waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Medium flow"].isSelected)
         XCTAssertFalse(app.buttons["Next day"].isEnabled, "the future can't be logged")
         // Clearing can be undone.
         let clear = app.buttons["log.clear"]
         clear.swipeUpUntilHittable(in: app)
-        clear.tap()
+        clear.tapWhenStill()
         XCTAssertTrue(app.buttons["log.undo"].waitForExistence(timeout: 20))
-        app.buttons["log.undo"].tap()
+        app.buttons["log.undo"].tapWhenStill()
         XCTAssertTrue(app.buttons["log.clear"].waitForExistence(timeout: 20))
-        app.buttons["log.done"].tap()
+        app.buttons["log.done"].tapWhenStill()
         XCTAssertTrue(element(containing: "Cycle day 1").waitForExistence(timeout: 20))
     }
 
     func testSettingsHelpShowsSourcesAndLegalLinks() {
         finishOnboarding()
-        app.buttons["Profile and settings"].tap()
+        app.buttons["Profile and settings"].tapWhenStill()
         let help = element(containing: "Help and about")
         XCTAssertTrue(help.waitForExistence(timeout: 20))
         help.swipeUpUntilHittable(in: app)
-        help.tap()
+        help.tapWhenStill()
         for text in ["Cycle length, ovulation", "Contact support", "Privacy Policy", "Terms of Use"] {
             XCTAssertTrue(element(containing: text).waitForExistence(timeout: 20), text)
         }
-        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tapWhenStill()
         XCTAssertTrue(element(containing: "Privacy and security").waitForExistence(timeout: 20), "the system back button works")
     }
 
@@ -123,18 +123,33 @@ final class TuulitUITests: XCTestCase {
 
     func testStressSmashPlaysAndFinishes() {
         finishOnboarding()
-        app.buttons["tab.care"].tap()
-        app.buttons["Play"].tap()
+        app.buttons["tab.care"].tapWhenStill()
+        app.buttons["Play"].tapWhenStill()
         let game = app.buttons["game.stress_smash"]
         game.swipeUpUntilHittable(in: app)
-        game.tap()
+        game.tapWhenStill()
         app.buttons["Tile"].firstMatch.tap()
-        app.buttons["I feel better"].tap()
+        app.buttons["I feel better"].tapWhenStill()
         XCTAssertTrue(app.buttons["Play again"].waitForExistence(timeout: 20))
     }
 }
 
-private extension XCUIElement {
+extension XCUIElement {
+    /// Taps once the element has stopped moving. On a slow simulator a screen can still be sliding in,
+    /// and a tap aimed at the moving position lands beside the button.
+    func tapWhenStill(timeout: TimeInterval = 20) {
+        _ = waitForExistence(timeout: timeout)
+        let end = Date().addingTimeInterval(timeout)
+        var last = CGRect.null
+        while Date() < end {
+            let now = exists ? frame : .null
+            if !now.isNull, now == last, isHittable { break }
+            last = now
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        tap()
+    }
+
     func swipeUpUntilHittable(in app: XCUIApplication, attempts: Int = 6) {
         var n = 0
         while !isHittable && n < attempts { app.swipeUp(); n += 1 }
